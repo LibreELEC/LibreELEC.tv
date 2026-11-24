@@ -1,7 +1,7 @@
-From a9732f90dc743889dec36ff45b9b23488740e8c6 Mon Sep 17 00:00:00 2001
+From fb7e50427615fd9af7a57ecd779f06605bed1342 Mon Sep 17 00:00:00 2001
 From: Igor Velkov <iav@iav.lv>
 Date: Tue, 6 Oct 2026 19:36:17 +0300
-Subject: [PATCH 031/212] FROMGIT(7.5): arm64: dts: amlogic:
+Subject: [PATCH 031/232] FROMGIT(7.5): arm64: dts: amlogic:
  meson-sm1-odroid-hc4: add the fan tachometer
 
 The fan connector routes the fan's tachometer output to GPIOX_7, but

@@ -1,0 +1,204 @@
+From bd9bd9edb89f1d2310985bc13cebb495dcf4f56c Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:17 +0000
+Subject: [PATCH 098/232] FROMLIST(v3): wifi: rtw88: allow chip-specific TX/RX
+ descriptors and report handling
+
+Add fill_txdesc, query_rx_desc, and rx_rpt_handle callbacks to
+struct rtw_chip_ops and rpt_sel to struct rtw_rx_pkt_stat for legacy
+chips that use different TX/RX descriptor layouts or report selection
+modes.
+
+Factor the standard RX descriptor decoding into
+rtw_rx_query_rx_desc_common() so rtw_rx_query_rx_desc() keeps its
+shared validation and indentation.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/main.h | 12 +++++++
+ drivers/net/wireless/realtek/rtw88/rx.c   | 27 ++++++++++------
+ drivers/net/wireless/realtek/rtw88/sdio.c |  7 ++++-
+ drivers/net/wireless/realtek/rtw88/tx.c   | 38 +++++++++++++++--------
+ drivers/net/wireless/realtek/rtw88/tx.h   |  1 +
+ 5 files changed, 62 insertions(+), 23 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/main.h b/drivers/net/wireless/realtek/rtw88/main.h
+index 24b20f6267b8..ad0458a0bdc2 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.h
++++ b/drivers/net/wireless/realtek/rtw88/main.h
+@@ -657,6 +657,7 @@ struct rtw_rx_pkt_stat {
+ 	u8 mac_id;
+ 	u8 cam_id;
+ 	u8 ppdu_cnt;
++	u8 rpt_sel;
+ 	u32 tsf_low;
+ 	s8 rx_power[RTW_RF_PATH_MAX];
+ 	u8 rssi;
+@@ -918,7 +919,18 @@ struct rtw_chip_ops {
+ 	void (*config_txrx_mode)(struct rtw_dev *rtwdev, u8 tx_path,
+ 				 u8 rx_path, bool is_tx2_path);
+ 	void (*led_set)(struct led_classdev *led, enum led_brightness brightness);
++	void (*fill_txdesc)(struct rtw_dev *rtwdev,
++			    struct rtw_tx_pkt_info *pkt_info,
++			    struct sk_buff *skb);
++	void (*query_rx_desc)(struct rtw_dev *rtwdev, void *rx_desc8,
++			      struct rtw_rx_pkt_stat *pkt_stat);
+ 	/* for USB/SDIO only */
++	/*
++	 * Called with MMC host claimed when handling chip-specific RX/TX
++	 * reports instead of standard C2H; always consumes @skb.
++	 */
++	void (*rx_rpt_handle)(struct rtw_dev *rtwdev, struct sk_buff *skb,
++			      u32 pkt_offset, u8 rpt_sel);
+ 	void (*fill_txdesc_checksum)(struct rtw_dev *rtwdev,
+ 				     struct rtw_tx_pkt_info *pkt_info,
+ 				     u8 *txdesc);
+diff --git a/drivers/net/wireless/realtek/rtw88/rx.c b/drivers/net/wireless/realtek/rtw88/rx.c
+index fde21c840ac0..e17827d68fe5 100644
+--- a/drivers/net/wireless/realtek/rtw88/rx.c
++++ b/drivers/net/wireless/realtek/rtw88/rx.c
+@@ -264,17 +264,10 @@ static void rtw_rx_fill_rx_status(struct rtw_dev *rtwdev,
+ 	}
+ }
+ 
+-int rtw_rx_query_rx_desc(struct rtw_dev *rtwdev, void *rx_desc8,
+-			 struct rtw_rx_pkt_stat *pkt_stat,
+-			 struct ieee80211_rx_status *rx_status)
++static void rtw_rx_query_rx_desc_common(struct rtw_rx_desc *rx_desc,
++					struct rtw_rx_pkt_stat *pkt_stat)
+ {
+-	u32 desc_sz = rtwdev->chip->rx_pkt_desc_sz;
+-	struct rtw_rx_desc *rx_desc = rx_desc8;
+-	struct ieee80211_hdr *hdr;
+ 	u32 enc_type, swdec;
+-	void *phy_status;
+-
+-	memset(pkt_stat, 0, sizeof(*pkt_stat));
+ 
+ 	pkt_stat->pkt_len = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_PKT_LEN);
+ 	pkt_stat->crc_err = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_CRC32);
+@@ -297,6 +290,22 @@ int rtw_rx_query_rx_desc(struct rtw_dev *rtwdev, void *rx_desc8,
+ 	pkt_stat->bw = le32_get_bits(rx_desc->w4, RTW_RX_DESC_W4_BW);
+ 
+ 	pkt_stat->tsf_low = le32_get_bits(rx_desc->w5, RTW_RX_DESC_W5_TSFL);
++}
++
++int rtw_rx_query_rx_desc(struct rtw_dev *rtwdev, void *rx_desc8,
++			 struct rtw_rx_pkt_stat *pkt_stat,
++			 struct ieee80211_rx_status *rx_status)
++{
++	u32 desc_sz = rtwdev->chip->rx_pkt_desc_sz;
++	struct ieee80211_hdr *hdr;
++	void *phy_status;
++
++	memset(pkt_stat, 0, sizeof(*pkt_stat));
++
++	if (rtwdev->chip->ops->query_rx_desc)
++		rtwdev->chip->ops->query_rx_desc(rtwdev, rx_desc8, pkt_stat);
++	else
++		rtw_rx_query_rx_desc_common(rx_desc8, pkt_stat);
+ 
+ 	if (unlikely(pkt_stat->rate >= DESC_RATE_MAX))
+ 		return -EINVAL;
+diff --git a/drivers/net/wireless/realtek/rtw88/sdio.c b/drivers/net/wireless/realtek/rtw88/sdio.c
+index 288de1eb0a01..4c92fd350eee 100644
+--- a/drivers/net/wireless/realtek/rtw88/sdio.c
++++ b/drivers/net/wireless/realtek/rtw88/sdio.c
+@@ -1419,7 +1419,12 @@ static void rtw_sdio_rx_skb(struct rtw_dev *rtwdev, struct sk_buff *skb,
+ {
+ 	if (pkt_stat->is_c2h) {
+ 		skb_put(skb, pkt_stat->pkt_len + pkt_offset);
+-		rtw_fw_c2h_cmd_rx_irqsafe(rtwdev, pkt_offset, skb);
++		if (rtwdev->chip->ops->rx_rpt_handle)
++			rtwdev->chip->ops->rx_rpt_handle(rtwdev, skb,
++							 pkt_offset,
++							 pkt_stat->rpt_sel);
++		else
++			rtw_fw_c2h_cmd_rx_irqsafe(rtwdev, pkt_offset, skb);
+ 		return;
+ 	}
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/tx.c b/drivers/net/wireless/realtek/rtw88/tx.c
+index b2d800535d0e..58f057acb52d 100644
+--- a/drivers/net/wireless/realtek/rtw88/tx.c
++++ b/drivers/net/wireless/realtek/rtw88/tx.c
+@@ -40,6 +40,11 @@ void rtw_tx_fill_tx_desc(struct rtw_dev *rtwdev,
+ 	struct rtw_tx_desc *tx_desc = (struct rtw_tx_desc *)skb->data;
+ 	bool more_data = false;
+ 
++	if (rtwdev->chip->ops->fill_txdesc) {
++		rtwdev->chip->ops->fill_txdesc(rtwdev, pkt_info, skb);
++		return;
++	}
++
+ 	if (pkt_info->qsel == TX_DESC_QSEL_HIGH)
+ 		more_data = true;
+ 
+@@ -249,15 +254,31 @@ static void rtw_tx_report_tx_status(struct rtw_dev *rtwdev,
+ 	ieee80211_tx_status_irqsafe(rtwdev->hw, skb);
+ }
+ 
+-void rtw_tx_report_handle(struct rtw_dev *rtwdev, struct sk_buff *skb, int src)
++void rtw_tx_report_ack(struct rtw_dev *rtwdev, u8 sn, bool acked)
+ {
+ 	struct rtw_tx_report *tx_report = &rtwdev->tx_report;
+-	struct rtw_c2h_cmd *c2h;
+ 	struct sk_buff *cur, *tmp;
+ 	unsigned long flags;
+-	u8 sn, st;
+ 	u8 *n;
+ 
++	spin_lock_irqsave(&tx_report->q_lock, flags);
++	skb_queue_walk_safe(&tx_report->queue, cur, tmp) {
++		n = (u8 *)IEEE80211_SKB_CB(cur)->status.status_driver_data;
++		if (*n == sn) {
++			__skb_unlink(cur, &tx_report->queue);
++			rtw_tx_report_tx_status(rtwdev, cur, acked);
++			break;
++		}
++	}
++	spin_unlock_irqrestore(&tx_report->q_lock, flags);
++}
++EXPORT_SYMBOL(rtw_tx_report_ack);
++
++void rtw_tx_report_handle(struct rtw_dev *rtwdev, struct sk_buff *skb, int src)
++{
++	struct rtw_c2h_cmd *c2h;
++	u8 sn, st;
++
+ 	c2h = get_c2h_from_skb(skb);
+ 
+ 	if (src == C2H_CCX_TX_RPT) {
+@@ -268,16 +289,7 @@ void rtw_tx_report_handle(struct rtw_dev *rtwdev, struct sk_buff *skb, int src)
+ 		st = GET_CCX_REPORT_STATUS_V1(c2h->payload);
+ 	}
+ 
+-	spin_lock_irqsave(&tx_report->q_lock, flags);
+-	skb_queue_walk_safe(&tx_report->queue, cur, tmp) {
+-		n = (u8 *)IEEE80211_SKB_CB(cur)->status.status_driver_data;
+-		if (*n == sn) {
+-			__skb_unlink(cur, &tx_report->queue);
+-			rtw_tx_report_tx_status(rtwdev, cur, st == 0);
+-			break;
+-		}
+-	}
+-	spin_unlock_irqrestore(&tx_report->q_lock, flags);
++	rtw_tx_report_ack(rtwdev, sn, st == 0);
+ }
+ 
+ static u8 rtw_get_mgmt_rate(struct rtw_dev *rtwdev, struct sk_buff *skb,
+diff --git a/drivers/net/wireless/realtek/rtw88/tx.h b/drivers/net/wireless/realtek/rtw88/tx.h
+index f5f14d2610a7..8ebf046eb702 100644
+--- a/drivers/net/wireless/realtek/rtw88/tx.h
++++ b/drivers/net/wireless/realtek/rtw88/tx.h
+@@ -103,6 +103,7 @@ void rtw_tx_fill_tx_desc(struct rtw_dev *rtwdev,
+ 			 struct rtw_tx_pkt_info *pkt_info, struct sk_buff *skb);
+ void rtw_tx_report_purge(struct rtw_dev *rtwdev);
+ void rtw_tx_report_enqueue(struct rtw_dev *rtwdev, struct sk_buff *skb, u8 sn);
++void rtw_tx_report_ack(struct rtw_dev *rtwdev, u8 sn, bool acked);
+ void rtw_tx_report_handle(struct rtw_dev *rtwdev, struct sk_buff *skb, int src);
+ void rtw_tx_rsvd_page_pkt_info_update(struct rtw_dev *rtwdev,
+ 				      struct rtw_tx_pkt_info *pkt_info,
+-- 
+2.43.0
+

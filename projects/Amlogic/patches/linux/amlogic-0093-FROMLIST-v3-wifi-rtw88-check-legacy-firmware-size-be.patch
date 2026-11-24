@@ -1,0 +1,30 @@
+From 902ddd4d932b34955a6196091988347691d9f435 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:05 +0000
+Subject: [PATCH 093/232] FROMLIST(v3): wifi: rtw88: check legacy firmware size
+ before reading header
+
+Ensure a truncated legacy firmware image cannot cause out-of-bounds reads
+in __update_firmware_info_legacy() before firmware validation rejects it.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+index 53d985ae8a6b..99cd56cff1de 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -1787,6 +1787,8 @@ static void __update_firmware_info_legacy(struct rtw_dev *rtwdev,
+ 				(struct rtw_fw_hdr_legacy *)fw->firmware->data;
+ 
+ 	fw->h2c_version = 0;
++	if (fw->firmware->size < sizeof(*legacy))
++		return;
+ 	fw->version = le16_to_cpu(legacy->version);
+ 	fw->sub_version = legacy->subversion1;
+ 	fw->sub_index = legacy->subversion2;
+-- 
+2.43.0
+

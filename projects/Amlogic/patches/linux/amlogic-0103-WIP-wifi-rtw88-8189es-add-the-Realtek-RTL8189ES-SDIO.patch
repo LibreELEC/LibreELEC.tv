@@ -1,0 +1,47 @@
+From 55bc1588f0f5d96c7ea9c92b60258abd616fd96d Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Fri, 11 Dec 2026 05:49:46 +0000
+Subject: [PATCH 103/232] WIP: wifi: rtw88: 8189es: add the Realtek RTL8189ES
+ SDIO ID
+
+RTL8189ES modules identify as Realtek 024c:8179, not as the SmartChip
+S9082C the driver currently matches, so the driver does not bind to
+them. Add the Realtek SDIO device ID and match it.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw88/rtw8189es.c | 5 +++++
+ include/linux/mmc/sdio_ids.h                   | 1 +
+ 2 files changed, 6 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8189es.c b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
+index 1919b5ffb9b2..7cc7a55910af 100644
+--- a/drivers/net/wireless/realtek/rtw88/rtw8189es.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
+@@ -11,6 +11,11 @@
+ #include "sdio.h"
+ 
+ static const struct sdio_device_id rtw_8189es_id_table[] = {
++	{
++		SDIO_DEVICE(SDIO_VENDOR_ID_REALTEK,
++			    SDIO_DEVICE_ID_REALTEK_RTW8189ES),
++		.driver_data = (kernel_ulong_t)&rtw8189e_hw_spec,
++	},
+ 	{
+ 		SDIO_DEVICE(SDIO_VENDOR_ID_SMARTCHIP,
+ 			    SDIO_DEVICE_ID_SMARTCHIP_S9082C),
+diff --git a/include/linux/mmc/sdio_ids.h b/include/linux/mmc/sdio_ids.h
+index 3a824dc934a2..e7b606d7083e 100644
+--- a/include/linux/mmc/sdio_ids.h
++++ b/include/linux/mmc/sdio_ids.h
+@@ -136,6 +136,7 @@
+ #define SDIO_DEVICE_ID_REALTEK_RTW8723DS_1ANT	0xd724
+ #define SDIO_DEVICE_ID_REALTEK_RTW8821DS	0xd821
+ #define SDIO_DEVICE_ID_REALTEK_RTW8723CS	0xb703
++#define SDIO_DEVICE_ID_REALTEK_RTW8189ES	0x8179
+ 
+ #define SDIO_VENDOR_ID_SIANO			0x039a
+ #define SDIO_DEVICE_ID_SIANO_NOVA_B0		0x0201
+-- 
+2.43.0
+

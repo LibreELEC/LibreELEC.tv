@@ -1,7 +1,7 @@
-From a5bb4530744356abfb9ef829cbe462efaed0a99f Mon Sep 17 00:00:00 2001
+From 246351f4418a8fe61277b2288775c0ea6b69aae6 Mon Sep 17 00:00:00 2001
 From: Jiebing Chen <jiebing.chen@amlogic.com>
 Date: Tue, 1 Dec 2026 11:14:04 +0800
-Subject: [PATCH 019/212] FROMGIT(7.5): dt-bindings: clock: meson: Add audio
+Subject: [PATCH 019/232] FROMGIT(7.5): dt-bindings: clock: meson: Add audio
  power domain for S4 soc
 
 The audio power domain has been found on S4 device.

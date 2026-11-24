@@ -1,0 +1,90 @@
+From cced086cb0804cd874e92cb0f1c6d993747e6781 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:15 +0000
+Subject: [PATCH 097/232] FROMLIST(v3): wifi: rtw88: add chip hooks for system
+ init, firmware download, and TRX init
+
+Add init_system_cfg, download_fw, and init_trx_cfg callbacks to
+struct rtw_chip_ops so chips with chip-specific legacy initialization
+or firmware upload flows (such as 8189e/S9082C) can override them
+without duplicating core mac power-on sequencing.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/mac.c  | 12 ++++++++++++
+ drivers/net/wireless/realtek/rtw88/main.h |  8 ++++++++
+ 2 files changed, 20 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/mac.c b/drivers/net/wireless/realtek/rtw88/mac.c
+index 13814a53fc3b..e65da69e50ad 100644
+--- a/drivers/net/wireless/realtek/rtw88/mac.c
++++ b/drivers/net/wireless/realtek/rtw88/mac.c
+@@ -68,6 +68,9 @@ static int rtw_mac_pre_system_cfg(struct rtw_dev *rtwdev)
+ 	rtw_write8(rtwdev, REG_RSV_CTRL, 0);
+ 
+ 	if (rtw_chip_wcpu_8051(rtwdev)) {
++		if (rtwdev->chip->ops->init_system_cfg)
++			return 0;
++
+ 		if (rtw_read32(rtwdev, REG_SYS_CFG1) & BIT_LDO)
+ 			rtw_write8(rtwdev, REG_LDO_SWR_CTRL, LDO_SEL);
+ 		else
+@@ -370,6 +373,9 @@ static int __rtw_mac_init_system_cfg_legacy(struct rtw_dev *rtwdev)
+ 
+ static int rtw_mac_init_system_cfg(struct rtw_dev *rtwdev)
+ {
++	if (rtwdev->chip->ops->init_system_cfg)
++		return rtwdev->chip->ops->init_system_cfg(rtwdev);
++
+ 	if (rtw_chip_wcpu_8051(rtwdev))
+ 		return __rtw_mac_init_system_cfg_legacy(rtwdev);
+ 
+@@ -982,6 +988,9 @@ static int __rtw_download_firmware_legacy(struct rtw_dev *rtwdev,
+ static
+ int _rtw_download_firmware(struct rtw_dev *rtwdev, struct rtw_fw_state *fw)
+ {
++	if (rtwdev->chip->ops->download_fw)
++		return rtwdev->chip->ops->download_fw(rtwdev, fw);
++
+ 	if (rtw_chip_wcpu_8051(rtwdev))
+ 		return __rtw_download_firmware_legacy(rtwdev, fw);
+ 
+@@ -1356,6 +1365,9 @@ static int rtw_init_trx_cfg(struct rtw_dev *rtwdev)
+ {
+ 	int ret;
+ 
++	if (rtwdev->chip->ops->init_trx_cfg)
++		return rtwdev->chip->ops->init_trx_cfg(rtwdev);
++
+ 	ret = txdma_queue_mapping(rtwdev);
+ 	if (ret)
+ 		return ret;
+diff --git a/drivers/net/wireless/realtek/rtw88/main.h b/drivers/net/wireless/realtek/rtw88/main.h
+index 8a8cf5278277..24b20f6267b8 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.h
++++ b/drivers/net/wireless/realtek/rtw88/main.h
+@@ -51,6 +51,7 @@ extern const struct ieee80211_ops rtw_ops;
+ 
+ struct rtw_dev;
+ struct rtw_debugfs;
++struct rtw_fw_state;
+ 
+ enum rtw_hci_type {
+ 	RTW_HCI_TYPE_PCIE,
+@@ -864,6 +865,13 @@ struct rtw_regd {
+ struct rtw_chip_ops {
+ 	int (*power_on)(struct rtw_dev *rtwdev);
+ 	void (*power_off)(struct rtw_dev *rtwdev);
++	/*
++	 * Runs after MAC power-on; setting it also skips the legacy LDO/SWR
++	 * setup in rtw_mac_pre_system_cfg() before power-on.
++	 */
++	int (*init_system_cfg)(struct rtw_dev *rtwdev);
++	int (*download_fw)(struct rtw_dev *rtwdev, struct rtw_fw_state *fw);
++	int (*init_trx_cfg)(struct rtw_dev *rtwdev);
+ 	int (*mac_init)(struct rtw_dev *rtwdev);
+ 	int (*mac_postinit)(struct rtw_dev *rtwdev);
+ 	int (*dump_fw_crash)(struct rtw_dev *rtwdev);
+-- 
+2.43.0
+

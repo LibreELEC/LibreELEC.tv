@@ -1,0 +1,100 @@
+From 48bfac437f287be9f403f2f7ece5807b033596f7 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:29 +0000
+Subject: [PATCH 102/232] FROMLIST(v3): wifi: rtw88: add 8189es SDIO driver
+
+Add the rtw88_8189es SDIO bus glue driver binding SmartChip S9082C SDIO
+(02e7:9082) to rtw8189e_hw_spec, along with Kconfig and Makefile entries.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/Kconfig    | 13 +++++++
+ drivers/net/wireless/realtek/rtw88/Makefile   |  3 ++
+ .../net/wireless/realtek/rtw88/rtw8189es.c    | 37 +++++++++++++++++++
+ 3 files changed, 53 insertions(+)
+ create mode 100644 drivers/net/wireless/realtek/rtw88/rtw8189es.c
+
+diff --git a/drivers/net/wireless/realtek/rtw88/Kconfig b/drivers/net/wireless/realtek/rtw88/Kconfig
+index 7a9ddb7b3228..16f750d13c79 100644
+--- a/drivers/net/wireless/realtek/rtw88/Kconfig
++++ b/drivers/net/wireless/realtek/rtw88/Kconfig
+@@ -270,6 +270,19 @@ config RTW88_8814AU
+ 
+ 	  802.11ac USB wireless network adapter
+ 
++config RTW88_8189ES
++	tristate "Realtek 8189ES SDIO wireless network adapter"
++	depends on MMC
++	select RTW88_CORE
++	select RTW88_SDIO
++	select RTW88_8189E
++	help
++	  Select this option to enable support for RTL8189ES-based SDIO
++	  chipsets. Currently this driver binds the SmartChip S9082C SDIO
++	  device ID (02e7:9082), a bit-scrambled RTL8189ES derivative.
++
++	  802.11n SDIO wireless network adapter.
++
+ config RTW88_DEBUG
+ 	bool "Realtek rtw88 debug support"
+ 	depends on RTW88_CORE
+diff --git a/drivers/net/wireless/realtek/rtw88/Makefile b/drivers/net/wireless/realtek/rtw88/Makefile
+index 8e7aa4b383a2..c9d956b86aa6 100644
+--- a/drivers/net/wireless/realtek/rtw88/Makefile
++++ b/drivers/net/wireless/realtek/rtw88/Makefile
+@@ -52,6 +52,9 @@ rtw88_8723x-objs		:= rtw8723x.o
+ obj-$(CONFIG_RTW88_8189E)	+= rtw88_8189e.o
+ rtw88_8189e-objs		:= rtw8189e.o rtw8189e_table.o
+ 
++obj-$(CONFIG_RTW88_8189ES)	+= rtw88_8189es.o
++rtw88_8189es-objs		:= rtw8189es.o
++
+ obj-$(CONFIG_RTW88_8703B)	+= rtw88_8703b.o
+ rtw88_8703b-objs		:= rtw8703b.o rtw8703b_tables.o
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8189es.c b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
+new file mode 100644
+index 000000000000..1919b5ffb9b2
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/* Copyright(c) 2026 Realtek Corporation
++ * Copyright(c) 2026 Alex Novak <neur-alx@agentmail.to>
++ */
++
++#include <linux/mmc/sdio_func.h>
++#include <linux/mmc/sdio_ids.h>
++#include <linux/module.h>
++#include "main.h"
++#include "rtw8189e.h"
++#include "sdio.h"
++
++static const struct sdio_device_id rtw_8189es_id_table[] = {
++	{
++		SDIO_DEVICE(SDIO_VENDOR_ID_SMARTCHIP,
++			    SDIO_DEVICE_ID_SMARTCHIP_S9082C),
++		.driver_data = (kernel_ulong_t)&rtw8189e_hw_spec,
++	},
++	{}
++};
++MODULE_DEVICE_TABLE(sdio, rtw_8189es_id_table);
++
++static struct sdio_driver rtw_8189es_driver = {
++	.name = KBUILD_MODNAME,
++	.probe = rtw_sdio_probe,
++	.remove = rtw_sdio_remove,
++	.shutdown = rtw_sdio_shutdown,
++	.id_table = rtw_8189es_id_table,
++	.drv = {
++		.pm = &rtw_sdio_pm_ops,
++	}
++};
++module_sdio_driver(rtw_8189es_driver);
++
++MODULE_AUTHOR("Alex Novak <neur-alx@agentmail.to>");
++MODULE_DESCRIPTION("Realtek 802.11n wireless 8189es SDIO driver");
++MODULE_LICENSE("Dual BSD/GPL");
+-- 
+2.43.0
+

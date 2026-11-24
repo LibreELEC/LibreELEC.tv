@@ -1,0 +1,1766 @@
+From 543fa746bfb0ca74af1ae1709d9584b38a141a61 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:27 +0000
+Subject: [PATCH 101/232] FROMLIST(v3): wifi: rtw88: add 8189e chip core
+
+Add the core RTL8189E chip driver for S9082C (bit-scrambled 8189ES
+derivative), reusing rtw8723x common helpers for efuse parsing,
+LDO25, TX power index setting, and false alarm statistics, plus
+rtw_phy_cck_pd_set() and empty BT-coexistence stubs.
+
+Firmware is referenced as rtw88/rtw8189e_fw.bin (matching standard
+rtw88 naming), and TX/RX queue mapping, TX_REPORT1 handling, DATA_SC
+subchannel selection, and SDIO TX credit/OQT checks are unified around
+the logical register space.
+
+Set c2h_ra_report_size to 0 and skip per-STA RRSR rate clamping in
+rtw_phy_rrsr_update() when c2h_ra_report_size is 0, since 8189E does
+not emit C2H_RA_RPT frames.
+
+Restrict interface_modes for RTW_CHIP_TYPE_8189E to
+NL80211_IFTYPE_STATION until AP and IBSS beaconing are validated on
+hardware.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/Kconfig    |    4 +
+ drivers/net/wireless/realtek/rtw88/Makefile   |    3 +
+ drivers/net/wireless/realtek/rtw88/main.c     |    9 +-
+ drivers/net/wireless/realtek/rtw88/main.h     |    1 +
+ drivers/net/wireless/realtek/rtw88/phy.c      |    3 +-
+ drivers/net/wireless/realtek/rtw88/rtw8189e.c | 1629 +++++++++++++++++
+ drivers/net/wireless/realtek/rtw88/rtw8189e.h |   11 +
+ 7 files changed, 1656 insertions(+), 4 deletions(-)
+ create mode 100644 drivers/net/wireless/realtek/rtw88/rtw8189e.c
+ create mode 100644 drivers/net/wireless/realtek/rtw88/rtw8189e.h
+
+diff --git a/drivers/net/wireless/realtek/rtw88/Kconfig b/drivers/net/wireless/realtek/rtw88/Kconfig
+index 6434db3250ad..7a9ddb7b3228 100644
+--- a/drivers/net/wireless/realtek/rtw88/Kconfig
++++ b/drivers/net/wireless/realtek/rtw88/Kconfig
+@@ -33,6 +33,10 @@ config RTW88_8822C
+ config RTW88_8723X
+ 	tristate
+ 
++config RTW88_8189E
++	tristate
++	select RTW88_8723X
++
+ config RTW88_8703B
+ 	tristate
+ 	select RTW88_8723X
+diff --git a/drivers/net/wireless/realtek/rtw88/Makefile b/drivers/net/wireless/realtek/rtw88/Makefile
+index 6889b3796449..8e7aa4b383a2 100644
+--- a/drivers/net/wireless/realtek/rtw88/Makefile
++++ b/drivers/net/wireless/realtek/rtw88/Makefile
+@@ -49,6 +49,9 @@ rtw88_8822cu-objs		:= rtw8822cu.o
+ obj-$(CONFIG_RTW88_8723X)	+= rtw88_8723x.o
+ rtw88_8723x-objs		:= rtw8723x.o
+ 
++obj-$(CONFIG_RTW88_8189E)	+= rtw88_8189e.o
++rtw88_8189e-objs		:= rtw8189e.o rtw8189e_table.o
++
+ obj-$(CONFIG_RTW88_8703B)	+= rtw88_8703b.o
+ rtw88_8703b-objs		:= rtw8703b.o rtw8703b_tables.o
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+index 99cd56cff1de..10937e79e413 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -2288,9 +2288,12 @@ int rtw_register_hw(struct rtw_dev *rtwdev, struct ieee80211_hw *hw)
+ 	ieee80211_hw_set(hw, TX_AMSDU);
+ 	ieee80211_hw_set(hw, SINGLE_SCAN_ON_ALL_BANDS);
+ 
+-	hw->wiphy->interface_modes = BIT(NL80211_IFTYPE_STATION) |
+-				     BIT(NL80211_IFTYPE_AP) |
+-				     BIT(NL80211_IFTYPE_ADHOC);
++	if (rtwdev->chip->id == RTW_CHIP_TYPE_8189E)
++		hw->wiphy->interface_modes = BIT(NL80211_IFTYPE_STATION);
++	else
++		hw->wiphy->interface_modes = BIT(NL80211_IFTYPE_STATION) |
++					     BIT(NL80211_IFTYPE_AP) |
++					     BIT(NL80211_IFTYPE_ADHOC);
+ 	hw->wiphy->available_antennas_tx = hal->antenna_tx;
+ 	hw->wiphy->available_antennas_rx = hal->antenna_rx;
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/main.h b/drivers/net/wireless/realtek/rtw88/main.h
+index e1c0bd25d26d..5fe270c138f8 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.h
++++ b/drivers/net/wireless/realtek/rtw88/main.h
+@@ -199,6 +199,7 @@ enum rtw_chip_type {
+ 	RTW_CHIP_TYPE_8821A,
+ 	RTW_CHIP_TYPE_8812A,
+ 	RTW_CHIP_TYPE_8814A,
++	RTW_CHIP_TYPE_8189E,
+ };
+ 
+ enum rtw_tx_queue_type {
+diff --git a/drivers/net/wireless/realtek/rtw88/phy.c b/drivers/net/wireless/realtek/rtw88/phy.c
+index b3886c1b6673..d423bd741ffb 100644
+--- a/drivers/net/wireless/realtek/rtw88/phy.c
++++ b/drivers/net/wireless/realtek/rtw88/phy.c
+@@ -660,7 +660,8 @@ static void rtw_phy_rrsr_update(struct rtw_dev *rtwdev)
+ 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
+ 
+ 	dm_info->rrsr_mask_min = RRSR_RATE_ORDER_MAX;
+-	rtw_iterate_stas(rtwdev, rtw_phy_rrsr_mask_min_iter, rtwdev);
++	if (rtwdev->chip->c2h_ra_report_size)
++		rtw_iterate_stas(rtwdev, rtw_phy_rrsr_mask_min_iter, rtwdev);
+ 	rtw_write32_mask(rtwdev, REG_RRSR, RRSR_RATE_ORDER_MAX,
+ 			 dm_info->rrsr_val_init & dm_info->rrsr_mask_min);
+ }
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8189e.c b/drivers/net/wireless/realtek/rtw88/rtw8189e.c
+new file mode 100644
+index 000000000000..dbac73d5aac2
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw88/rtw8189e.c
+@@ -0,0 +1,1629 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/* Copyright(c) 2026 Realtek Corporation
++ * Copyright(c) 2026 Alex Novak <neur-alx@agentmail.to>
++ */
++
++#include <linux/bitops.h>
++#include <linux/iopoll.h>
++#include <linux/module.h>
++#include "main.h"
++#include "coex.h"
++#include "fw.h"
++#include "mac.h"
++#include "phy.h"
++#include "reg.h"
++#include "rtw8189e.h"
++#include "rtw8189e_table.h"
++#include "rtw8723x.h"
++#include "rx.h"
++#include "sdio.h"
++#include "tx.h"
++
++struct rtw8189e_tx_desc {
++	__le32 w0;
++	__le32 w1;
++	__le32 w2;
++	__le32 w3;
++	__le32 w4;
++	__le32 w5;
++	__le32 w6;
++	__le32 w7;
++} __packed;
++
++#define RTW8189E_TXD_W0_FS			BIT(27)
++#define RTW8189E_TXD_W0_OWN			BIT(31)
++#define RTW8189E_TXD_W1_MACID			GENMASK(5, 0)
++#define RTW8189E_TXD_W1_RATE_ID			GENMASK(19, 16)
++#define RTW8189E_TXD_W1_NAVUSEHDR		BIT(20)
++#define RTW8189E_TXD_W1_PKT_OFFSET		GENMASK(30, 26)
++#define RTW8189E_TXD_W2_BK			BIT(16)
++#define RTW8189E_TXD_W3_SW_SEQ			GENMASK(27, 16)
++#define RTW8189E_TXD_W3_EN_HWSEQ		BIT(31)
++#define RTW8189E_TXD_W4_RTSRATE			GENMASK(4, 0)
++#define RTW8189E_TXD_W4_HW_SSN_SEL		GENMASK(7, 6)
++#define RTW8189E_TXD_W4_USE_RATE		BIT(8)
++#define RTW8189E_TXD_W4_DISDATAFB		BIT(10)
++#define RTW8189E_TXD_W4_USE_RTS			BIT(12)
++#define RTW8189E_TXD_W4_HW_RTS_EN		BIT(13)
++#define RTW8189E_TXD_W4_DATA_SC			GENMASK(21, 20)
++#define RTW8189E_TXD_W4_DATA_STBC		GENMASK(23, 22)
++#define RTW8189E_TXD_W4_DATA_SHORT		BIT(24)
++#define RTW8189E_TXD_W4_DATA_BW			BIT(25)
++#define RTW8189E_TXD_W4_RTS_SHORT		BIT(26)
++#define RTW8189E_TXD_W5_DATARATE		GENMASK(5, 0)
++#define RTW8189E_TXD_W5_SGI			BIT(6)
++#define RTW8189E_TXD_W5_DATARATE_FB_LIMIT	GENMASK(12, 8)
++#define RTW8189E_TXD_W5_RTS_FB_LIMIT		GENMASK(16, 13)
++#define RTW8189E_TXD_W6_MAX_AGG_NUM		GENMASK(15, 11)
++#define RTW8189E_TXD_W7_SW_DEFINE		GENMASK(27, 16)
++
++#define RTW8189E_RXD_W0_TXRPT2_LEN		GENMASK(9, 0)
++#define RTW8189E_RXD_W1_MACID			GENMASK(4, 0)
++#define RTW8189E_RXD_W3_RX_RATE			GENMASK(5, 0)
++#define RTW8189E_RXD_W3_BW			BIT(9)
++#define RTW8189E_RXD_W3_RPT_SEL			GENMASK(15, 14)
++
++#define RTW8189E_RX_RPT_NORMAL			0
++#define RTW8189E_RX_RPT_TX1			1
++#define RTW8189E_RX_RPT_TX2			2
++#define RTW8189E_RX_RPT_HIS			3
++#define RTW8189E_TX_RPT1_LEN			8
++#define RTW8189E_TX_RPT1_CCX_INT		BIT(7)
++#define RTW8189E_TX_RPT1_PKT_OK			BIT(6)
++#define RTW8189E_TX_RPT1_SW_DEFINE_OFF		7
++
++#define RTW8189E_FW_HDR_SIG_MASK		0xfff0
++#define RTW8189E_FW_HDR_SIG			0x88e0
++#define RTW8189E_FW_MAX_SIZE			16384
++
++#define RTW8189E_SDIO_LOCAL_BASE		0x2000
++#define RTW8189E_SDIO_MAC_OFFSET		0x4000
++#define RTW8189E_SDIO_IOREG_DIRECT_MAX		0x100
++#define RTW8189E_SDIO_OQT_FREE_PG		(SDIO_LOCAL_OFFSET + 0x0025)
++
++#define REG_ANT_SW_SEL				0x0016
++#define BIT_ANT_SW_SEL_MAIN			0x09
++#define REG_MCU_IO_RST				(REG_RSV_CTRL + 1)
++#define BIT_MCU_IO_RST				BIT(3)
++#define BIT_RSV_CTRL_WL_ISO			BIT(1)
++
++#define RTW8189E_RQPN_HPQ_NUM			0
++#define RTW8189E_RQPN_LPQ_NUM			9
++#define RTW8189E_RQPN_PUBQ_NUM			238
++#define RTW8189E_SDIO_HQ_MAX_LEN		0x7777
++#define RTW8189E_SDIO_NQ_MAX_LEN		0x7777
++#define RTW8189E_SDIO_LQ_MAX_LEN		0x7c7c
++#define RTW8189E_RX_AGG_PG_TH			0x24
++#define RTW8189E_RX_AGG_TO			0x06
++
++#define RTW8189E_SC_DONT_CARE			0
++#define RTW8189E_SC_LOWER			1
++#define RTW8189E_SC_UPPER			2
++
++#define REG_TRXFF_BNDY_8189E			(REG_TRXFF_BNDY + 2)
++#define BITS_LLT_ADDR				GENMASK(15, 8)
++#define BITS_LLT_DATA				GENMASK(7, 0)
++#define BITS_LLT_OP				GENMASK(31, 30)
++#define REG_SDIO_HQ_MAX_LEN			0x0218
++#define REG_SDIO_NQ_MAX_LEN			0x021a
++#define REG_SDIO_LQ_MAX_LEN			0x021c
++#define BIT_TX_RPT1_EN				BIT(0)
++#define BIT_TX_RPT2_EN				BIT(1)
++#define REG_SPUR_CTRL				0x04d3
++#define REG_BWOPMODE				0x0603
++#define BIT_BW_20MHZ				BIT(2)
++
++#define REG_FPGA0_XA_HSSI_PARM1			0x0820
++#define REG_FPGA0_XB_HSSI_PARM1			0x0828
++#define REG_FPGA0_XA_LSSI_PARM			0x0840
++#define REG_FPGA0_XAB_RF_PARM			0x0878
++#define REG_FPGA0_ANT_SWITCH			0x0914
++#define REG_CONFIG_ANT_A			0x0b68
++#define REG_OFDM1_CSI_FIX			0x0d3c
++#define BIT_MASK_CSI_FIX			GENMASK(8, 6)
++
++#define BIT_HSSI1_PI_EN				BIT(8)
++#define BIT_HSSI2_ADDR_MSK			GENMASK(30, 23)
++#define BIT_HSSI2_TRIG				BIT(31)
++#define BIT_SIPI_ADDR_MSK			GENMASK(27, 20)
++#define BIT_RFCFGCH_CH_MSK			GENMASK(9, 0)
++#define BIT_RFCFGCH_BW_MSK			GENMASK(11, 10)
++#define BIT_RFCFGCH_TX_MSK			GENMASK(14, 12)
++#define BIT_XTAL_CAP_MSK			GENMASK(5, 0)
++#define BIT_XTAL_CAP_LO_MSK			GENMASK(5, 0)
++#define BIT_XTAL_CAP_HI_MSK			GENMASK(11, 6)
++#define BIT_XTAL_CTRL_MSK			GENMASK(22, 11)
++#define S9082C_XTAL_PLL_FIX			0x7000
++#define BIT_CCK_AGC_LNA_MSK			GENMASK(7, 5)
++#define BIT_CCK_AGC_VGA_MSK			GENMASK(4, 0)
++#define BIT_OFDM_GAIN_MSK			GENMASK(5, 0)
++#define BIT_OFDM_PWDB_MSK			GENMASK(7, 1)
++#define BIT_OFDM_BW40_RES_MSK			GENMASK(11, 10)
++#define BIT_BB_PWR_SAV5_BW40_MSK		GENMASK(27, 26)
++#define BIT_BB_CCK_OFDM_EN_MSK			GENMASK(25, 24)
++#define BIT_IQK_TX0_EXT_A			BIT(24)
++#define BIT_IQK_TX0_EXT_C			BIT(26)
++#define BIT_IQK_A_PI_MOD_MSK			GENMASK(31, 8)
++#define BIT_IQK_RX_PATH_MSK			GENMASK(27, 24)
++
++static const struct rtw_pwr_seq_cmd rtw8189e_enable_seq[] = {
++	{0x0086,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_SDIO,
++	 RTW_PWR_CMD_WRITE, BIT_HCI_SUS_REQ, 0x00},
++	{0x0086,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_SDIO,
++	 RTW_PWR_CMD_POLLING, BIT_HCI_RESUME_RDY, BIT_HCI_RESUME_RDY},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(3) | BIT(4), 0x00},
++	{0x0006,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_POLLING, BIT(1), BIT(1)},
++	{0x0002,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT_FEN_BB_RSTB | BIT_FEN_BB_GLB_RST, 0x00},
++	{0x0026,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(7), BIT(7)},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(7), 0x00},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(3) | BIT(4), 0x00},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(0), BIT(0)},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_POLLING, BIT(0), 0x00},
++	{0x0023,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(4), 0x00},
++	{0xFFFF,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 0,
++	 RTW_PWR_CMD_END, 0, 0},
++};
++
++static const struct rtw_pwr_seq_cmd rtw8189e_disable_seq[] = {
++	{0x001F,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, 0xff, 0x00},
++	{0x0023,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(4), BIT(4)},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(1), BIT(1)},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_POLLING, BIT(1), 0x00},
++	{0x0026,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(7), BIT(7)},
++	{0x0005,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(3) | BIT(4), BIT(3)},
++	{0x0007,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, 0xff, 0x00},
++	{0x0041,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_MAC,
++	 RTW_PWR_CMD_WRITE, BIT(4), 0x00},
++	{0x0086,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_SDIO,
++	 RTW_PWR_CMD_WRITE, BIT_HCI_SUS_REQ, BIT_HCI_SUS_REQ},
++	{0x0086,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_SDIO_MSK,
++	 RTW_PWR_ADDR_SDIO,
++	 RTW_PWR_CMD_POLLING, BIT_HCI_RESUME_RDY, 0x00},
++	{0xFFFF,
++	 RTW_PWR_CUT_ALL_MSK,
++	 RTW_PWR_INTF_ALL_MSK,
++	 0,
++	 RTW_PWR_CMD_END, 0, 0},
++};
++
++static const struct rtw_pwr_seq_cmd * const rtw8189e_card_enable_flow[] = {
++	rtw8189e_enable_seq,
++	NULL
++};
++
++static const struct rtw_pwr_seq_cmd * const rtw8189e_card_disable_flow[] = {
++	rtw8189e_disable_seq,
++	NULL
++};
++
++static const struct rtw_rfe_def rtw8189e_rfe_defs[] = {
++	[0] = { .phy_pg_tbl = &rtw8189e_bb_pg_tbl,
++		.txpwr_lmt_tbl = &rtw8189e_txpwr_lmt_tbl, },
++};
++
++static const struct rtw_rqpn rtw8189e_rqpn_table[] = {
++	{
++		.dma_map_vo = RTW_DMA_MAPPING_HIGH,
++		.dma_map_vi = RTW_DMA_MAPPING_NORMAL,
++		.dma_map_be = RTW_DMA_MAPPING_LOW,
++		.dma_map_bk = RTW_DMA_MAPPING_LOW,
++		.dma_map_mg = RTW_DMA_MAPPING_HIGH,
++		.dma_map_hi = RTW_DMA_MAPPING_HIGH,
++	},
++};
++
++static u32 rtw8189e_read_rf(struct rtw_dev *rtwdev, enum rtw_rf_path rf_path,
++			    u32 addr, u32 mask)
++{
++	const struct rtw_rf_sipi_addr *sipi;
++	u32 tmplong, tmplong2, val;
++	u8 pi_en;
++
++	sipi = &rtwdev->chip->rf_sipi_read_addr[rf_path];
++	addr &= 0xff;
++
++	tmplong = rtw_read32(rtwdev, sipi->hssi_2) & ~BIT_HSSI2_TRIG;
++	tmplong2 = tmplong | BIT_HSSI2_TRIG;
++	u32p_replace_bits(&tmplong2, addr, BIT_HSSI2_ADDR_MSK);
++
++	rtw_write32(rtwdev, sipi->hssi_2, tmplong);
++	usleep_range(10, 20);
++	rtw_write32(rtwdev, sipi->hssi_2, tmplong2);
++	usleep_range(110, 150);
++
++	pi_en = rtw_read32_mask(rtwdev, sipi->hssi_1, BIT_HSSI1_PI_EN);
++	if (pi_en)
++		val = rtw_read32_mask(rtwdev, sipi->lssi_read_pi, RFREG_MASK);
++	else
++		val = rtw_read32_mask(rtwdev, sipi->lssi_read, RFREG_MASK);
++
++	if (mask != RFREG_MASK)
++		val = (val & mask) >> __ffs(mask);
++
++	return val;
++}
++
++static bool rtw8189e_write_rf(struct rtw_dev *rtwdev, enum rtw_rf_path rf_path,
++			      u32 addr, u32 mask, u32 data)
++{
++	const struct rtw_chip_info *chip = rtwdev->chip;
++	u32 orig, val;
++
++	addr &= 0xff;
++	if (mask != RFREG_MASK) {
++		orig = rtw8189e_read_rf(rtwdev, rf_path, addr, RFREG_MASK);
++		data = (orig & ~mask) | ((data << __ffs(mask)) & mask);
++	}
++
++	val = u32_encode_bits(addr, BIT_SIPI_ADDR_MSK) | (data & RFREG_MASK);
++	rtw_write32(rtwdev, chip->rf_sipi_addr[rf_path], val);
++
++	return true;
++}
++
++static int rtw8189e_read_efuse(struct rtw_dev *rtwdev, u8 *log_map, u8 *phy_map)
++{
++	struct rtw_efuse *efuse = &rtwdev->efuse;
++	int ret;
++
++	ret = rtw8723x_read_efuse(rtwdev, log_map, phy_map);
++	if (ret)
++		return ret;
++
++	efuse->hw_cap.nss = 1;
++	efuse->hw_cap.bw = BIT(RTW_CHANNEL_WIDTH_20) |
++			   BIT(RTW_CHANNEL_WIDTH_40);
++
++	return 0;
++}
++
++static void rtw8189e_mcu_io_reset(struct rtw_dev *rtwdev, bool reset)
++{
++	rtw_write8_clr(rtwdev, REG_RSV_CTRL, BIT_RSV_CTRL_WL_ISO);
++
++	if (reset)
++		rtw_write8_clr(rtwdev, REG_MCU_IO_RST, BIT_MCU_IO_RST);
++	else
++		rtw_write8_set(rtwdev, REG_MCU_IO_RST, BIT_MCU_IO_RST);
++}
++
++static void rtw8189e_8051_reset(struct rtw_dev *rtwdev)
++{
++	rtw8189e_mcu_io_reset(rtwdev, true);
++	rtw_write8_clr(rtwdev, REG_SYS_FUNC_EN + 1, BIT_FEN_CPUEN);
++	rtw8189e_mcu_io_reset(rtwdev, false);
++	rtw_write8_set(rtwdev, REG_SYS_FUNC_EN + 1, BIT_FEN_CPUEN);
++}
++
++static void rtw8189e_write_fw_page(struct rtw_dev *rtwdev, u32 page,
++				   const u8 *data, u32 size)
++{
++	u32 write_addr = FW_START_ADDR_LEGACY;
++	u8 buf[DLFW_BLK_SIZE_LEGACY];
++	u32 block_nr, remain, i, j;
++	__le32 tmp;
++
++	rtw_write32_mask(rtwdev, REG_MCUFW_CTRL, BIT_ROM_PGE, page);
++
++	block_nr = size >> DLFW_BLK_SIZE_SHIFT_LEGACY;
++	remain = size & (DLFW_BLK_SIZE_LEGACY - 1);
++
++	for (i = 0; i < block_nr; i++) {
++		for (j = 0; j < DLFW_BLK_SIZE_LEGACY; j++)
++			buf[j] = rol8(data[j], 4);
++
++		memcpy(&tmp, buf, DLFW_BLK_SIZE_LEGACY);
++		rtw_write32(rtwdev, write_addr, le32_to_cpu(tmp));
++		write_addr += DLFW_BLK_SIZE_LEGACY;
++		data += DLFW_BLK_SIZE_LEGACY;
++	}
++
++	for (i = 0; i < remain; i++)
++		rtw_write8(rtwdev, write_addr + i, rol8(data[i], 4));
++}
++
++static int rtw8189e_download_fw(struct rtw_dev *rtwdev, struct rtw_fw_state *fw)
++{
++	u32 total_pages, last_page_size, page, val32;
++	const struct rtw_fw_hdr_legacy *hdr;
++	const u8 *data = fw->firmware->data;
++	u32 size = fw->firmware->size;
++	int ret;
++
++	if (size >= sizeof(*hdr)) {
++		hdr = (const struct rtw_fw_hdr_legacy *)data;
++		if ((le16_to_cpu(hdr->signature) & RTW8189E_FW_HDR_SIG_MASK) ==
++		    RTW8189E_FW_HDR_SIG) {
++			data += sizeof(*hdr);
++			size -= sizeof(*hdr);
++		}
++	}
++
++	if (!size || size > RTW8189E_FW_MAX_SIZE) {
++		rtw_err(rtwdev, "invalid firmware size %u\n", size);
++		return -EINVAL;
++	}
++
++	if (rtw_read8(rtwdev, REG_MCUFW_CTRL) & BIT_RAM_DL_SEL) {
++		rtw_write8(rtwdev, REG_MCUFW_CTRL, 0x00);
++		rtw8189e_8051_reset(rtwdev);
++	}
++
++	rtw_write32_set(rtwdev, REG_MCUFW_CTRL, BIT_MCUFWDL_EN);
++	rtw_write32_clr(rtwdev, REG_MCUFW_CTRL, BIT_ROM_DLEN);
++	rtw_write32_set(rtwdev, REG_MCUFW_CTRL, BIT_FWDL_CHK_RPT);
++
++	total_pages = size >> DLFW_PAGE_SIZE_SHIFT_LEGACY;
++	last_page_size = size & (DLFW_PAGE_SIZE_LEGACY - 1);
++
++	for (page = 0; page < total_pages; page++) {
++		rtw8189e_write_fw_page(rtwdev, page, data,
++				       DLFW_PAGE_SIZE_LEGACY);
++		data += DLFW_PAGE_SIZE_LEGACY;
++	}
++	if (last_page_size)
++		rtw8189e_write_fw_page(rtwdev, page, data, last_page_size);
++
++	ret = read_poll_timeout(rtw_read32, val32,
++				val32 == U32_MAX || (val32 & BIT_FWDL_CHK_RPT),
++				50, 50000, false, rtwdev, REG_MCUFW_CTRL);
++	if (val32 == U32_MAX) {
++		rtw_err(rtwdev, "firmware checksum read error\n");
++		return -EIO;
++	}
++
++	rtw_write32_clr(rtwdev, REG_MCUFW_CTRL, BIT_MCUFWDL_EN);
++	rtw_write8(rtwdev, REG_MCUFW_CTRL + 1, 0x00);
++	if (ret) {
++		rtw_err(rtwdev, "firmware checksum timeout\n");
++		return -EBUSY;
++	}
++
++	val32 = rtw_read32(rtwdev, REG_MCUFW_CTRL);
++	if (val32 == U32_MAX)
++		return -EIO;
++	val32 = (val32 | BIT_MCUFWDL_RDY) & ~BIT_WINTINI_RDY;
++	rtw_write32(rtwdev, REG_MCUFW_CTRL, val32);
++	rtw8189e_8051_reset(rtwdev);
++
++	ret = read_poll_timeout(rtw_read32, val32,
++				val32 == U32_MAX || (val32 & BIT_WINTINI_RDY),
++				50, 200000, false, rtwdev, REG_MCUFW_CTRL);
++	if (val32 == U32_MAX) {
++		rtw_err(rtwdev, "firmware ready read error\n");
++		return -EIO;
++	}
++	if (ret) {
++		rtw_err(rtwdev, "firmware ready timeout\n");
++		return -EBUSY;
++	}
++
++	rtw_write8(rtwdev, REG_HMETFR, BIT_INT_BOX_ALL);
++	rtw_hci_setup(rtwdev);
++	rtwdev->h2c.last_box_num = 0;
++	rtwdev->h2c.seq = 0;
++	set_bit(RTW_FLAG_FW_RUNNING, rtwdev->flags);
++
++	return 0;
++}
++
++static int rtw8189e_llt_write(struct rtw_dev *rtwdev, u32 addr, u32 data)
++{
++	u32 val;
++	int ret;
++
++	val = BIT_LLT_WRITE_ACCESS |
++	      u32_encode_bits(addr, BITS_LLT_ADDR) |
++	      u32_encode_bits(data, BITS_LLT_DATA);
++	rtw_write32(rtwdev, REG_LLT_INIT, val);
++
++	ret = read_poll_timeout(rtw_read32, val,
++				val == U32_MAX || !(val & BITS_LLT_OP),
++				5, 100, false, rtwdev, REG_LLT_INIT);
++	if (val == U32_MAX)
++		return -EIO;
++	if (ret) {
++		rtw_err(rtwdev, "failed to write LLT at %u\n", addr);
++		return -EBUSY;
++	}
++
++	return 0;
++}
++
++static int rtw8189e_init_trx_cfg(struct rtw_dev *rtwdev)
++{
++	const struct rtw_rqpn *rqpn = &rtwdev->chip->rqpn_table[0];
++	const struct rtw_chip_info *chip = rtwdev->chip;
++	struct rtw_fifo_conf *fifo = &rtwdev->fifo;
++	u16 last_entry, val16;
++	u8 boundary;
++	int ret;
++	u32 i;
++
++	boundary = (chip->txff_size / chip->page_size) -
++		   chip->rsvd_drv_pg_num;
++	last_entry = (chip->txff_size / chip->page_size) - 1;
++
++	fifo->rqpn = rqpn;
++	fifo->rsvd_drv_pg_num = chip->rsvd_drv_pg_num;
++	fifo->rsvd_pg_num = chip->rsvd_drv_pg_num;
++	fifo->txff_pg_num = chip->txff_size >> TX_PAGE_SIZE_SHIFT;
++	fifo->rsvd_boundary = boundary;
++	fifo->acq_pg_num = boundary;
++	fifo->rsvd_h2c_info_addr = boundary;
++	fifo->rsvd_drv_addr = boundary;
++
++	/* Reserve HPQ, LPQ, and PUBQ pages and configure queue page limits */
++	rtw_write8(rtwdev, REG_RQPN_NPQ, 0x00);
++	rtw_write32(rtwdev, REG_RQPN,
++		    BIT_RQPN_HLP(RTW8189E_RQPN_HPQ_NUM, RTW8189E_RQPN_LPQ_NUM,
++				 RTW8189E_RQPN_PUBQ_NUM));
++	rtw_write16(rtwdev, REG_SDIO_HQ_MAX_LEN, RTW8189E_SDIO_HQ_MAX_LEN);
++	rtw_write16(rtwdev, REG_SDIO_NQ_MAX_LEN, RTW8189E_SDIO_NQ_MAX_LEN);
++	rtw_write16(rtwdev, REG_SDIO_LQ_MAX_LEN, RTW8189E_SDIO_LQ_MAX_LEN);
++
++	val16 = rtw_read16(rtwdev, REG_TXDMA_PQ_MAP) & GENMASK(2, 0);
++	val16 |= BIT_TXDMA_HIQ_MAP(rqpn->dma_map_hi) |
++		 BIT_TXDMA_MGQ_MAP(rqpn->dma_map_mg) |
++		 BIT_TXDMA_BKQ_MAP(rqpn->dma_map_bk) |
++		 BIT_TXDMA_BEQ_MAP(rqpn->dma_map_be) |
++		 BIT_TXDMA_VIQ_MAP(rqpn->dma_map_vi) |
++		 BIT_TXDMA_VOQ_MAP(rqpn->dma_map_vo);
++	rtw_write16(rtwdev, REG_TXDMA_PQ_MAP, val16);
++
++	rtw_write16(rtwdev, REG_TRXFF_BNDY_8189E, 0x3dff);
++	rtw_write8(rtwdev, REG_PBP,
++		   u8_encode_bits(PBP_128, PBP_RX_MASK) |
++		   u8_encode_bits(PBP_128, PBP_TX_MASK));
++
++	rtw_write8(rtwdev, REG_SDIO_TX_CTRL, BIT_SDIO_TX_CTRL_INT_CLR);
++	rtw_write8(rtwdev, REG_SDIO_HRPWM1, 0x00);
++
++	for (i = 0; i < boundary - 1; i++) {
++		ret = rtw8189e_llt_write(rtwdev, i, i + 1);
++		if (ret)
++			return ret;
++	}
++
++	ret = rtw8189e_llt_write(rtwdev, boundary - 1, 0xff);
++	if (ret)
++		return ret;
++
++	for (i = boundary; i < last_entry; i++) {
++		ret = rtw8189e_llt_write(rtwdev, i, i + 1);
++		if (ret)
++			return ret;
++	}
++
++	return rtw8189e_llt_write(rtwdev, last_entry, boundary);
++}
++
++static void rtw8189e_enable_trx_mac(struct rtw_dev *rtwdev, u16 cr_bits)
++{
++	rtw_write16_set(rtwdev, REG_APS_FSMCO, BIT_EN_PDN);
++	rtw_write16_set(rtwdev, REG_CR, cr_bits);
++}
++
++static int rtw8189e_init_system_cfg(struct rtw_dev *rtwdev)
++{
++	rtw8189e_enable_trx_mac(rtwdev, BIT_32K_CAL_TMR_EN | BIT_MAC_SEC_EN |
++				BIT_SCHEDULE_EN | BIT_PROTOCOL_EN |
++				BIT_RXDMA_EN | BIT_TXDMA_EN |
++				BIT_HCI_RXDMA_EN | BIT_HCI_TXDMA_EN);
++
++	return 0;
++}
++
++static int rtw8189e_mac_init(struct rtw_dev *rtwdev)
++{
++	size_t i;
++
++	for (i = 0; i < rtw8189e_mac_init_seq_len; i++) {
++		rtw_write32(rtwdev, rtw8189e_mac_init_seq[i].reg,
++			    rtw8189e_mac_init_seq[i].val);
++		udelay(1);
++	}
++
++	rtw_write16(rtwdev, REG_MAX_AGGR_NUM, 0x0707);
++
++	return 0;
++}
++
++static void rtw8189e_set_rf_path_switch(struct rtw_dev *rtwdev)
++{
++	rtw_write8_set(rtwdev, REG_LEDCFG2, BIT(7));
++	rtw_write32_mask(rtwdev, REG_FPGA0_XAB_RF_PARM, BIT(13), 1);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_SW_CTRL, GENMASK(9, 8), 0);
++	rtw_write16(rtwdev, REG_FPGA0_ANT_SWITCH, 0x0201);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_INT_OE, GENMASK(14, 12), 1);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XB_RF_INT_OE, GENMASK(5, 3), 1);
++}
++
++static int rtw8189e_mac_postinit(struct rtw_dev *rtwdev)
++{
++	static const u32 pa_bias[] = { 0x0f406, 0x4f406, 0x8f406, 0xcf406 };
++	u8 boundary = rtwdev->fifo.rsvd_boundary;
++	size_t i;
++	u8 val8;
++
++	rtw_write8(rtwdev, REG_BCNQ_BDNY, boundary);
++	rtw_write8(rtwdev, REG_MGQ_BDNY, boundary);
++	rtw_write8(rtwdev, REG_WMAC_LBK_BF_HD, boundary);
++	rtw_write8(rtwdev, REG_TRXFF_BNDY, boundary);
++	rtw_write8(rtwdev, REG_DWBCN0_CTRL + 1, boundary);
++
++	rtwdev->hal.rxfltmap1 = 0x0400;
++	rtw_write16(rtwdev, REG_RXFLTMAP1, rtwdev->hal.rxfltmap1);
++	rtw_write16(rtwdev, REG_RXFLTMAP0, 0xffff);
++	rtw_write16(rtwdev, REG_RXFLTMAP2, 0xffff);
++
++	rtw_write16(rtwdev, REG_SPEC_SIFS, 0x100a);
++	rtw_write16(rtwdev, REG_MAC_SPEC_SIFS, 0x100a);
++	rtw_write16(rtwdev, REG_SIFS, 0x100a);
++	rtw_write16(rtwdev, REG_SIFS + 2, 0x100a);
++	rtw_write16(rtwdev, REG_RETRY_LIMIT, 0x3030);
++	rtw_write8_set(rtwdev, REG_FWHW_TXQ_CTRL, BIT(7));
++	rtw_write8(rtwdev, REG_ACKTO, 0x40);
++	rtw_write32(rtwdev, REG_PKT_VO_VI_LIFE_TIME, 0x04000400);
++	rtw_write32(rtwdev, REG_BAR_MODE_CTRL, 0x0201ffff);
++
++	rtw_write8(rtwdev, REG_FWHW_TXQ_CTRL + 1, WLAN_TXQ_RPT_EN);
++	rtw_write8_set(rtwdev, REG_TX_RPT_CTRL,
++		       BIT_TX_RPT1_EN | BIT_TX_RPT2_EN);
++	rtw_write8(rtwdev, REG_TX_RPT_CTRL + 1, 0x02);
++	rtw_write16(rtwdev, REG_TX_RPT_TIME, 0xcdf0);
++	val8 = rtw_read8(rtwdev, REG_SPUR_CTRL);
++	rtw_write8(rtwdev, REG_SPUR_CTRL, (val8 & ~BIT(7)) | BIT(0));
++
++	rtw_write16_set(rtwdev, REG_TXDMA_OFFSET_CHK, BIT_DROP_DATA_EN);
++	rtw_write8(rtwdev, REG_HWSEQ_CTRL, 0xff);
++	rtw_write32_mask(rtwdev, REG_RRSR, RRSR_RATE_ORDER_MAX, RRSR_INIT_2G);
++	rtwdev->dm_info.rrsr_val_init = RRSR_INIT_2G;
++	rtw_write8_set(rtwdev, REG_CR, BIT_MACTXEN | BIT_MACRXEN);
++
++	/* PA bias on RF 0x15 across synthesizer sub-bands 0..3 */
++	for (i = 0; i < ARRAY_SIZE(pa_bias); i++)
++		rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x15, RFREG_MASK,
++				  pa_bias[i]);
++
++	val8 = rtw_read8(rtwdev, REG_ANT_SW_SEL);
++	rtw_write8(rtwdev, REG_ANT_SW_SEL, (val8 & 0x0f) | 0x80);
++	rtw_write8(rtwdev, REG_ANT_SW_SEL,
++		   (val8 & 0x0f) | (BIT_ANT_SW_SEL_MAIN << 4));
++
++	return 0;
++}
++
++static void rtw8189e_phy_set_param(struct rtw_dev *rtwdev)
++{
++	u32 cap = u8_get_bits(rtwdev->efuse.crystal_cap, BIT_XTAL_CAP_MSK);
++	u32 rfintfs;
++
++	rtw_write16_set(rtwdev, REG_SYS_FUNC_EN,
++			BIT_FEN_EN_25_1 | BIT_FEN_BB_GLB_RST | BIT_FEN_BB_RSTB);
++	rtw_write8(rtwdev, REG_RF_CTRL,
++		   BIT_RF_EN | BIT_RF_RSTB | BIT_RF_SDM_RSTB);
++	rtw_write8(rtwdev, REG_SYS_FUNC_EN,
++		   BIT_FEN_PPLL | BIT_FEN_PCIEA | BIT_FEN_DIO_PCIE |
++		   BIT_FEN_BB_GLB_RST | BIT_FEN_BB_RSTB);
++
++	rtw_load_table(rtwdev, rtwdev->chip->bb_tbl);
++	rtw_load_table(rtwdev, rtwdev->chip->agc_tbl);
++
++	/* Set crystal cap before XTAL PLL quirk (0x0024 mask overlaps 0x0026) */
++	cap = u32_encode_bits(cap, BIT_XTAL_CAP_LO_MSK) |
++	      u32_encode_bits(cap, BIT_XTAL_CAP_HI_MSK);
++	rtw_write32_mask(rtwdev, REG_AFE_XTAL_CTRL, BIT_XTAL_CTRL_MSK, cap);
++	rtw_write16(rtwdev, REG_AFE_XTAL_CTRL + 2, S9082C_XTAL_PLL_FIX);
++
++	rfintfs = rtw_read32_mask(rtwdev, REG_FPGA0_XA_RF_SW_CTRL, BIT(4));
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_INT_OE, BIT(20), 1);
++	udelay(1);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_INT_OE, BIT(4), 1);
++	udelay(1);
++	rtw_write32_clr(rtwdev, REG_FPGA0_XA_HSSI_PARM2, BIT(10) | BIT(11));
++	udelay(1);
++
++	rtw_load_table(rtwdev, rtwdev->chip->rf_tbl[RF_PATH_A]);
++
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_SW_CTRL, BIT(4), rfintfs);
++	rtwdev->hal.ch_param[0] = 0x07407;
++
++	/* Enable CCK and OFDM baseband RX blocks after PHY table init */
++	rtw_write32_mask(rtwdev, REG_FPGA0_RFMOD, BIT_BB_CCK_OFDM_EN_MSK, 0x3);
++
++	rtw8189e_set_rf_path_switch(rtwdev);
++	rtw_phy_init(rtwdev);
++}
++
++static void rtw8189e_set_channel(struct rtw_dev *rtwdev, u8 channel,
++				 u8 bw, u8 primary_chan_idx)
++{
++	u8 offset40 = RTW8189E_SC_DONT_CARE;
++	struct rtw_hal *hal = &rtwdev->hal;
++	u32 val;
++
++	if (!channel)
++		channel = 1;
++
++	/* Mask LCK bit 15 so channel switches do not re-trigger VCO cal */
++	val = hal->ch_param[0];
++	if (!(val & BIT_RFCFGCH_TX_MSK))
++		val |= 0x07400;
++	val &= ~BIT_LCK;
++	u32p_replace_bits(&val, channel, BIT_RFCFGCH_CH_MSK);
++	hal->ch_param[0] = val;
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_CFGCH, RFREG_MASK, val);
++
++	if (bw == RTW_CHANNEL_WIDTH_20) {
++		rtw_write8_set(rtwdev, REG_BWOPMODE, BIT_BW_20MHZ);
++		rtw_write32_mask(rtwdev, REG_FPGA0_RFMOD, BIT_MASK_RFMOD, 0x0);
++		rtw_write32_mask(rtwdev, REG_FPGA1_RFMOD, BIT_MASK_RFMOD, 0x0);
++		u32p_replace_bits(&val, 0x3, BIT_RFCFGCH_BW_MSK);
++	} else {
++		if (primary_chan_idx == RTW_SC_20_LOWER)
++			offset40 = RTW8189E_SC_LOWER;
++		else if (primary_chan_idx == RTW_SC_20_UPPER)
++			offset40 = RTW8189E_SC_UPPER;
++
++		rtw_write8_clr(rtwdev, REG_BWOPMODE, BIT_BW_20MHZ);
++		rtw_write32_mask(rtwdev, REG_RRSR, BITS_RRSR_RSC, offset40);
++		rtw_write32_mask(rtwdev, REG_FPGA0_RFMOD, BIT_MASK_RFMOD, 0x1);
++		rtw_write32_mask(rtwdev, REG_FPGA1_RFMOD, BIT_MASK_RFMOD, 0x1);
++		rtw_write32_mask(rtwdev, REG_CCK0_SYS, BIT_CCK_SIDE_BAND,
++				 u8_get_bits(offset40, BIT(1)));
++		rtw_write32_mask(rtwdev, REG_OFDM_FA_RSTD_11N,
++				 BIT_OFDM_BW40_RES_MSK, offset40);
++		rtw_write32_mask(rtwdev, REG_BB_PWR_SAV5_11N,
++				 BIT_BB_PWR_SAV5_BW40_MSK,
++				 offset40 == RTW8189E_SC_LOWER ?
++				 RTW8189E_SC_UPPER : RTW8189E_SC_LOWER);
++		u32p_replace_bits(&val, 0x1, BIT_RFCFGCH_BW_MSK);
++	}
++	hal->ch_param[0] = val;
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_CFGCH, RFREG_MASK, val);
++
++	/* Spur calibration for channels 13/14 or 40 MHz channel 11 */
++	if (channel == 13 || channel == 14 ||
++	    (bw == RTW_CHANNEL_WIDTH_40 && channel == 11)) {
++		rtw_write32_mask(rtwdev, REG_OFDM0_RXDSP, BIT_EN_RXDSP, 1);
++		rtw_write32_mask(rtwdev, REG_OFDM1_CSI_FIX, BIT_MASK_CSI_FIX,
++				 2);
++	} else {
++		rtw_write32_mask(rtwdev, REG_OFDM0_RXDSP, BIT_EN_RXDSP, 0);
++	}
++}
++
++static void rtw8189e_query_phy_status_cck(struct rtw_dev *rtwdev, void *phy_raw,
++					  struct rtw_rx_pkt_stat *pkt_stat)
++{
++	static const s8 lna_gain_smic[8] = { 17, -1, -13, 0, -32, -35, -38, -36 };
++	static const s8 lna_gain_tsmc[8] = { 29, 20, 12, 3, -6, -15, -24, -33 };
++	struct phy_status_8723x *phy_status = phy_raw;
++	s8 min_rx_power = -120;
++	s8 lna_gain, rx_power;
++	u8 lna_idx, vga_idx;
++
++	lna_idx = u8_get_bits(phy_status->cck_agc_rpt_ofdm_cfosho_a,
++			      BIT_CCK_AGC_LNA_MSK);
++	vga_idx = u8_get_bits(phy_status->cck_agc_rpt_ofdm_cfosho_a,
++			      BIT_CCK_AGC_VGA_MSK);
++
++	if (rtwdev->hal.cut_version >= 8)
++		lna_gain = lna_gain_smic[lna_idx];
++	else
++		lna_gain = lna_gain_tsmc[lna_idx];
++
++	rx_power = lna_gain - (2 * vga_idx);
++
++	pkt_stat->bw = RTW_CHANNEL_WIDTH_20;
++	pkt_stat->rx_power[RF_PATH_A] = rx_power;
++	pkt_stat->rssi = rtw_phy_rf_power_2_rssi(pkt_stat->rx_power, 1);
++	pkt_stat->signal_power = max(pkt_stat->rx_power[RF_PATH_A],
++				     min_rx_power);
++	rtwdev->dm_info.rssi[RF_PATH_A] = pkt_stat->rssi;
++}
++
++static void rtw8189e_query_phy_status_ofdm(struct rtw_dev *rtwdev, void *phy_raw,
++					   struct rtw_rx_pkt_stat *pkt_stat)
++{
++	struct phy_status_8723x *phy_status = phy_raw;
++	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
++	s8 val_s8;
++
++	val_s8 = u8_get_bits(phy_status->path_agc[RF_PATH_A].gain,
++			     BIT_OFDM_GAIN_MSK);
++	pkt_stat->rx_power[RF_PATH_A] = (val_s8 * 2) - 110;
++	pkt_stat->rssi = rtw_phy_rf_power_2_rssi(pkt_stat->rx_power, 1);
++	pkt_stat->rx_snr[RF_PATH_A] = phy_status->path_rxsnr[RF_PATH_A];
++
++	val_s8 = u8_get_bits(phy_status->cck_sig_qual_ofdm_pwdb_all,
++			     BIT_OFDM_PWDB_MSK);
++	pkt_stat->signal_power = val_s8 - 110;
++
++	pkt_stat->rx_evm[RF_PATH_A] = phy_status->stream_rxevm[RF_PATH_A];
++	pkt_stat->cfo_tail[RF_PATH_A] = phy_status->path_cfotail[RF_PATH_A];
++
++	dm_info->curr_rx_rate = pkt_stat->rate;
++	dm_info->rssi[RF_PATH_A] = pkt_stat->rssi;
++	dm_info->rx_snr[RF_PATH_A] = pkt_stat->rx_snr[RF_PATH_A] >> 1;
++	dm_info->cfo_tail[RF_PATH_A] = (pkt_stat->cfo_tail[RF_PATH_A] * 5) >> 1;
++}
++
++static void rtw8189e_query_phy_status(struct rtw_dev *rtwdev, u8 *phy_status,
++				      struct rtw_rx_pkt_stat *pkt_stat)
++{
++	if (pkt_stat->rate <= DESC_RATE11M)
++		rtw8189e_query_phy_status_cck(rtwdev, phy_status, pkt_stat);
++	else
++		rtw8189e_query_phy_status_ofdm(rtwdev, phy_status, pkt_stat);
++}
++
++static void rtw8189e_lc_calibrate(struct rtw_dev *rtwdev)
++{
++	u32 rf_amode = 0, lc_cal;
++	u8 tmpreg;
++
++	tmpreg = rtw_read8(rtwdev, REG_CTX);
++	if (tmpreg & BIT_MASK_CTX_TYPE)
++		rtw_write8(rtwdev, REG_CTX, tmpreg & ~BIT_MASK_CTX_TYPE);
++	else
++		rtw_write8(rtwdev, REG_TXPAUSE, 0xff);
++
++	if (tmpreg & BIT_MASK_CTX_TYPE) {
++		rf_amode = rtw8189e_read_rf(rtwdev, RF_PATH_A, RF_MODE,
++					    RFREG_MASK);
++		rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_MODE, RFREG_MASK,
++				  (rf_amode & 0x8ffff) | 0x10000);
++	}
++
++	lc_cal = rtw8189e_read_rf(rtwdev, RF_PATH_A, RF_CFGCH, RFREG_MASK);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_CFGCH, RFREG_MASK,
++			  lc_cal | BIT_LCK);
++
++	msleep(100);
++
++	if (tmpreg & BIT_MASK_CTX_TYPE) {
++		rtw_write8(rtwdev, REG_CTX, tmpreg);
++		rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_MODE, RFREG_MASK,
++				  rf_amode);
++	} else {
++		rtw_write8(rtwdev, REG_TXPAUSE, 0x00);
++	}
++
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_CFGCH, RFREG_MASK, lc_cal);
++}
++
++static u8 rtw8189e_path_a_tx_iqk(struct rtw_dev *rtwdev)
++{
++	u32 eac, e94, e9c;
++
++	rtw_write32(rtwdev, REG_TXIQK_TONE_A_11N, 0x10008c1c);
++	rtw_write32(rtwdev, REG_RXIQK_TONE_A_11N, 0x30008c1c);
++	rtw_write32(rtwdev, REG_TXIQK_PI_A_11N, 0x8214032a);
++	rtw_write32(rtwdev, REG_RXIQK_PI_A_11N, 0x28160000);
++	rtw_write32(rtwdev, REG_IQK_AGC_RSP_11N, 0x00462911);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf9000000);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf8000000);
++	fsleep(10000);
++
++	eac = rtw_read32(rtwdev, REG_IQK_RES_RY);
++	e94 = rtw_read32(rtwdev, REG_IQK_RES_TX);
++	e9c = rtw_read32(rtwdev, REG_IQK_RES_TY);
++
++	if (!(eac & BIT_IQK_TX_FAIL) &&
++	    u32_get_bits(e94, BIT_MASK_RES_TX) != IQK_TX_X_ERR &&
++	    u32_get_bits(e9c, BIT_MASK_RES_TY) != IQK_TX_Y_ERR)
++		return IQK_TX_OK;
++
++	return 0;
++}
++
++static u8 rtw8189e_path_a_rx_iqk(struct rtw_dev *rtwdev)
++{
++	u32 eac, e94, e9c, ea4, u4tmp;
++
++	rtw_write32_mask(rtwdev, REG_FPGA0_IQK_11N, BIT_IQK_A_PI_MOD_MSK, 0);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_LUTWE, RFREG_MASK, 0x800a0);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x30, RFREG_MASK, 0x30000);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x31, RFREG_MASK, 0x0000f);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x32, RFREG_MASK, 0xf117b);
++	rtw_write32_mask(rtwdev, REG_FPGA0_IQK_11N, BIT_IQK_A_PI_MOD_MSK,
++			 EN_IQK);
++	rtw_write32(rtwdev, REG_TXIQK_11N, 0x01007c00);
++	rtw_write32(rtwdev, REG_RXIQK_11N, 0x81004800);
++	rtw_write32(rtwdev, REG_TXIQK_TONE_A_11N, 0x10008c1c);
++	rtw_write32(rtwdev, REG_RXIQK_TONE_A_11N, 0x30008c1c);
++	rtw_write32(rtwdev, REG_TXIQK_PI_A_11N, 0x82160804);
++	rtw_write32(rtwdev, REG_RXIQK_PI_A_11N, 0x28160000);
++	rtw_write32(rtwdev, REG_IQK_AGC_RSP_11N, 0x0046a911);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf9000000);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf8000000);
++	fsleep(10000);
++
++	eac = rtw_read32(rtwdev, REG_IQK_RES_RY);
++	e94 = rtw_read32(rtwdev, REG_IQK_RES_TX);
++	e9c = rtw_read32(rtwdev, REG_IQK_RES_TY);
++
++	if ((eac & BIT_IQK_TX_FAIL) ||
++	    u32_get_bits(e94, BIT_MASK_RES_TX) == IQK_TX_X_ERR ||
++	    u32_get_bits(e9c, BIT_MASK_RES_TY) == IQK_TX_Y_ERR)
++		return 0;
++
++	u4tmp = BIT_SET_TXIQK_11N(u32_get_bits(e94, BIT_MASK_RES_TX),
++				  u32_get_bits(e9c, BIT_MASK_RES_TY));
++	rtw_write32(rtwdev, REG_TXIQK_11N, u4tmp);
++	rtw_write32(rtwdev, REG_FPGA0_IQK_11N, RST_IQK);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_LUTWE, RFREG_MASK, 0x800a0);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x30, RFREG_MASK, 0x30000);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x31, RFREG_MASK, 0x0000f);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, 0x32, RFREG_MASK, 0xf7ffa);
++	rtw_write32_mask(rtwdev, REG_FPGA0_IQK_11N, BIT_IQK_A_PI_MOD_MSK,
++			 EN_IQK);
++	rtw_write32(rtwdev, REG_RXIQK_11N, 0x01004800);
++	rtw_write32(rtwdev, REG_TXIQK_TONE_A_11N, 0x30008c1c);
++	rtw_write32(rtwdev, REG_RXIQK_TONE_A_11N, 0x10008c1c);
++	rtw_write32(rtwdev, REG_TXIQK_PI_A_11N, 0x82160c05);
++	rtw_write32(rtwdev, REG_RXIQK_PI_A_11N, 0x28160c05);
++	rtw_write32(rtwdev, REG_IQK_AGC_RSP_11N, 0x0046a911);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf9000000);
++	rtw_write32(rtwdev, REG_IQK_AGC_PTS_11N, 0xf8000000);
++	fsleep(10000);
++
++	eac = rtw_read32(rtwdev, REG_IQK_RES_RY);
++	ea4 = rtw_read32(rtwdev, REG_IQK_RES_RX);
++
++	if (!(eac & BIT_IQK_RX_FAIL) &&
++	    u32_get_bits(ea4, BIT_MASK_RES_RX) != IQK_RX_X_ERR &&
++	    u32_get_bits(eac, BIT_MASK_RES_RY) != IQK_RX_Y_ERR)
++		return IQK_TX_OK | IQK_RX_OK;
++
++	return IQK_TX_OK;
++}
++
++static void rtw8189e_iqk_single(struct rtw_dev *rtwdev, s32 result[][8], u8 t,
++				u32 *adda_backup, u32 *iqk_bb_backup,
++				u8 *raw_txpause, u8 *raw_bcn_ctrl,
++				u8 *raw_bcn_clint0, u32 *gpio_muxcfg_backup,
++				u8 *pi_mode)
++{
++	const u32 *iqk_bb_regs = rtw8723x_common.iqk_bb_regs;
++	const u32 *adda_regs = rtw8723x_common.iqk_adda_regs;
++	u8 i, patha_ok;
++
++	if (t == 0) {
++		for (i = 0; i < RTW8723X_IQK_ADDA_REG_NUM; i++)
++			adda_backup[i] = rtw_read32(rtwdev, adda_regs[i]);
++		*raw_txpause = rtw_read8(rtwdev, REG_TXPAUSE);
++		*raw_bcn_ctrl = rtw_read8(rtwdev, REG_BCN_CTRL);
++		*raw_bcn_clint0 = rtw_read8(rtwdev, REG_BCN_CTRL_CLINT0);
++		*gpio_muxcfg_backup = rtw_read32(rtwdev, REG_GPIO_MUXCFG);
++		for (i = 0; i < RTW8723X_IQK_BB_REG_NUM; i++)
++			iqk_bb_backup[i] = rtw_read32(rtwdev, iqk_bb_regs[i]);
++	}
++
++	rtw_write32(rtwdev, adda_regs[0], 0x0b1b25a0);
++	for (i = 1; i < RTW8723X_IQK_ADDA_REG_NUM; i++)
++		rtw_write32(rtwdev, adda_regs[i], 0x0bdb25a0);
++
++	if (t == 0)
++		*pi_mode = rtw_read32_mask(rtwdev, REG_FPGA0_XA_HSSI_PARM1,
++					   BIT_HSSI1_PI_EN);
++
++	if (!(*pi_mode)) {
++		rtw_write32(rtwdev, REG_FPGA0_XA_HSSI_PARM1, 0x01000100);
++		rtw_write32(rtwdev, REG_FPGA0_XB_HSSI_PARM1, 0x01000100);
++	}
++
++	rtw_write8(rtwdev, REG_TXPAUSE, 0x3f);
++	rtw_write8(rtwdev, REG_BCN_CTRL, (*raw_bcn_ctrl) & ~BIT(3));
++	rtw_write8(rtwdev, REG_BCN_CTRL_CLINT0, (*raw_bcn_clint0) & ~BIT(3));
++	rtw_write8(rtwdev, REG_GPIO_MUXCFG,
++		   ((u8)(*gpio_muxcfg_backup)) & ~BIT(5));
++
++	rtw_write32_mask(rtwdev, REG_CCK_ANT_SEL_11N, BIT_IQK_RX_PATH_MSK,
++			 0xf);
++	rtw_write32(rtwdev, REG_BB_RX_PATH_11N, 0x03a05600);
++	rtw_write32(rtwdev, REG_TRMUX_11N, 0x000800e4);
++	rtw_write32(rtwdev, REG_BB_PWR_SAV1_11N, 0x22204000);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_SW_CTRL, BIT(10), 1);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_SW_CTRL, BIT(26), 1);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XA_RF_INT_OE, BIT(10), 0);
++	rtw_write32_mask(rtwdev, REG_FPGA0_XB_RF_INT_OE, BIT(10), 0);
++	rtw_write32(rtwdev, REG_CONFIG_ANT_A, 0x0f600000);
++	rtw_write32_mask(rtwdev, REG_FPGA0_IQK_11N, BIT_IQK_A_PI_MOD_MSK,
++			 EN_IQK);
++	rtw_write32(rtwdev, REG_TXIQK_11N, 0x01007c00);
++	rtw_write32(rtwdev, REG_RXIQK_11N, 0x81004800);
++
++	for (i = 0; i < PATH_IQK_RETRY; i++) {
++		patha_ok = rtw8189e_path_a_tx_iqk(rtwdev);
++		if (patha_ok == IQK_TX_OK) {
++			result[t][0] = rtw_read32_mask(rtwdev, REG_IQK_RES_TX,
++						       BIT_MASK_RES_TX);
++			result[t][1] = rtw_read32_mask(rtwdev, REG_IQK_RES_TY,
++						       BIT_MASK_RES_TY);
++			break;
++		}
++	}
++
++	for (i = 0; i < PATH_IQK_RETRY; i++) {
++		patha_ok = rtw8189e_path_a_rx_iqk(rtwdev);
++		if (patha_ok == (IQK_TX_OK | IQK_RX_OK)) {
++			result[t][2] = rtw_read32_mask(rtwdev, REG_IQK_RES_RX,
++						       BIT_MASK_RES_RX);
++			result[t][3] = rtw_read32_mask(rtwdev, REG_IQK_RES_RY,
++						       BIT_MASK_RES_RY);
++			break;
++		}
++	}
++
++	rtw_write32_mask(rtwdev, REG_FPGA0_IQK_11N, BIT_IQK_A_PI_MOD_MSK, 0);
++	rtw8189e_write_rf(rtwdev, RF_PATH_A, RF_LUTWE, RFREG_MASK, 0x000a0);
++
++	if (t != 0) {
++		if (!(*pi_mode)) {
++			rtw_write32(rtwdev, REG_FPGA0_XA_HSSI_PARM1,
++				    0x01000000);
++			rtw_write32(rtwdev, REG_FPGA0_XB_HSSI_PARM1,
++				    0x01000000);
++		}
++		for (i = 0; i < RTW8723X_IQK_ADDA_REG_NUM; i++)
++			rtw_write32(rtwdev, adda_regs[i], adda_backup[i]);
++		rtw_write8(rtwdev, REG_TXPAUSE, *raw_txpause);
++		rtw_write8(rtwdev, REG_BCN_CTRL, *raw_bcn_ctrl);
++		rtw_write8(rtwdev, REG_BCN_CTRL_CLINT0, *raw_bcn_clint0);
++		rtw_write32(rtwdev, REG_GPIO_MUXCFG, *gpio_muxcfg_backup);
++		for (i = 0; i < RTW8723X_IQK_BB_REG_NUM; i++)
++			rtw_write32(rtwdev, iqk_bb_regs[i], iqk_bb_backup[i]);
++		rtw_write8(rtwdev, REG_FPGA0_XA_LSSI_PARM, 0x00);
++		rtw_write32(rtwdev, REG_FPGA0_XA_LSSI_PARM, 0x00032ed3);
++		rtw_write32(rtwdev, REG_TXIQK_TONE_A_11N, 0x01008c00);
++		rtw_write32(rtwdev, REG_RXIQK_TONE_A_11N, 0x01008c00);
++	}
++}
++
++static bool rtw8189e_iqk_similarity(s32 result[][8], u8 c1, u8 c2)
++{
++	u32 i, j, diff, sim_bitmap = 0;
++	u8 final_candidate = 0xff;
++
++	for (i = 0; i < 4; i++) {
++		diff = abs(result[c1][i] - result[c2][i]);
++		if (diff > MAX_TOLERANCE) {
++			if (i == 2 && !sim_bitmap) {
++				if (result[c1][i] + result[c1][i + 1] == 0)
++					final_candidate = c2;
++				else if (result[c2][i] + result[c2][i + 1] == 0)
++					final_candidate = c1;
++				else
++					sim_bitmap |= BIT(i);
++			} else {
++				sim_bitmap |= BIT(i);
++			}
++		}
++	}
++
++	if (sim_bitmap == 0) {
++		if (final_candidate != 0xff) {
++			for (j = 0; j < 2; j++)
++				result[3][j] = result[final_candidate][j];
++			return false;
++		}
++		return true;
++	}
++
++	return false;
++}
++
++static void rtw8189e_iq_calibrate(struct rtw_dev *rtwdev)
++{
++	u32 adda_backup[RTW8723X_IQK_ADDA_REG_NUM];
++	u32 iqk_bb_backup[RTW8723X_IQK_BB_REG_NUM];
++	u8 raw_bcn_ctrl = 0, raw_bcn_clint0 = 0;
++	u8 t, idx, final_candidate = 0xff;
++	u8 raw_txpause = 0, pi_mode = 0;
++	u32 gpio_muxcfg_backup = 0;
++	s32 result[4][8] = {};
++	s32 reg_tmp = 0;
++
++	for (t = 0; t < 3; t++) {
++		rtw8189e_iqk_single(rtwdev, result, t, adda_backup,
++				    iqk_bb_backup, &raw_txpause, &raw_bcn_ctrl,
++				    &raw_bcn_clint0, &gpio_muxcfg_backup,
++				    &pi_mode);
++		if (t == 1) {
++			if (rtw8189e_iqk_similarity(result, 0, 1)) {
++				final_candidate = 0;
++				break;
++			}
++		} else if (t == 2) {
++			if (rtw8189e_iqk_similarity(result, 0, 2)) {
++				final_candidate = 0;
++				break;
++			}
++			if (rtw8189e_iqk_similarity(result, 1, 2)) {
++				final_candidate = 1;
++				break;
++			}
++			for (idx = 0; idx < 4; idx++)
++				reg_tmp += result[3][idx];
++			final_candidate = reg_tmp ? 3 : 0xff;
++		}
++	}
++
++	if (final_candidate != 0xff && result[final_candidate][0] != 0) {
++		s32 oldval_0 = rtw_read32_mask(rtwdev,
++					       REG_OFDM_0_XA_TX_IQ_IMBALANCE,
++					       BIT_MASK_TXIQ_ELM_D);
++		s32 x = iqkxy_to_s32(result[final_candidate][0]);
++		s32 y = iqkxy_to_s32(result[final_candidate][1]);
++		s32 tx0_a_ext, tx0_c_ext, tx0_a, tx0_c;
++		u32 c4c;
++
++		tx0_a = iqk_mult(x, oldval_0, &tx0_a_ext);
++		tx0_c = iqk_mult(y, oldval_0, &tx0_c_ext);
++
++		rtw_write32_mask(rtwdev, REG_OFDM_0_XA_TX_IQ_IMBALANCE,
++				 BIT_MASK_TXIQ_ELM_A,
++				 tx0_a & BIT_MASK_TXIQ_ELM_A);
++
++		c4c = rtw_read32(rtwdev, REG_OFDM_0_ECCA_THRESHOLD);
++		u32p_replace_bits(&c4c, tx0_a_ext, BIT_IQK_TX0_EXT_A);
++		u32p_replace_bits(&c4c, tx0_c_ext, BIT_IQK_TX0_EXT_C);
++
++		rtw_write32_mask(rtwdev, REG_TXIQK_MATRIXA_LSB2_11N,
++				 GENMASK(31, 28), BIT_SET_TXIQ_ELM_C1(tx0_c));
++		rtw_write32_mask(rtwdev, REG_OFDM_0_XA_TX_IQ_IMBALANCE,
++				 BIT_MASK_TXIQ_ELM_C,
++				 BIT_SET_TXIQ_ELM_C2(tx0_c));
++
++		rtw_write32(rtwdev, REG_OFDM_0_ECCA_THRESHOLD, c4c);
++
++		if (result[final_candidate][2] != 0) {
++			u32 rx_x = result[final_candidate][2];
++			u32 rx_y = result[final_candidate][3];
++
++			rtw_write32_mask(rtwdev, REG_A_RXIQI,
++					 BIT_MASK_RXIQ_S1_X, rx_x);
++			rtw_write32_mask(rtwdev, REG_A_RXIQI,
++					 BIT_MASK_RXIQ_S1_Y1,
++					 BIT_SET_RXIQ_S1_Y1(rx_y));
++			rtw_write32_mask(rtwdev, REG_RXIQK_MATRIX_LSB_11N,
++					 BIT_MASK_RXIQ_S1_Y2,
++					 BIT_SET_RXIQ_S1_Y2(rx_y));
++		}
++	}
++}
++
++static void rtw8189e_phy_calibration(struct rtw_dev *rtwdev)
++{
++	rtw8189e_iq_calibrate(rtwdev);
++	rtw8189e_lc_calibrate(rtwdev);
++	rtw8189e_set_rf_path_switch(rtwdev);
++}
++
++static void rtw8189e_pwr_track(struct rtw_dev *rtwdev)
++{
++}
++
++static void rtw8189e_fill_txdesc(struct rtw_dev *rtwdev,
++				 struct rtw_tx_pkt_info *pkt_info,
++				 struct sk_buff *skb)
++{
++	struct rtw8189e_tx_desc *tx_desc = (struct rtw8189e_tx_desc *)skb->data;
++	bool bw40 = pkt_info->bw == RTW_CHANNEL_WIDTH_40;
++	u8 data_sc = RTW8189E_SC_DONT_CARE;
++	struct rtw_hal *hal = &rtwdev->hal;
++
++	if (hal->current_band_width == RTW_CHANNEL_WIDTH_40 && !bw40) {
++		if (hal->current_primary_channel_index == RTW_SC_20_LOWER)
++			data_sc = RTW8189E_SC_LOWER;
++		else if (hal->current_primary_channel_index == RTW_SC_20_UPPER)
++			data_sc = RTW8189E_SC_UPPER;
++	}
++
++	tx_desc->w0 = le32_encode_bits(pkt_info->tx_pkt_size, RTW_TX_DESC_W0_TXPKTSIZE) |
++		      le32_encode_bits(pkt_info->offset, RTW_TX_DESC_W0_OFFSET) |
++		      le32_encode_bits(pkt_info->bmc, RTW_TX_DESC_W0_BMC) |
++		      le32_encode_bits(pkt_info->ls, RTW_TX_DESC_W0_LS) |
++		      le32_encode_bits(1, RTW8189E_TXD_W0_FS) |
++		      le32_encode_bits(1, RTW8189E_TXD_W0_OWN);
++
++	tx_desc->w1 = le32_encode_bits(pkt_info->mac_id, RTW8189E_TXD_W1_MACID) |
++		      le32_encode_bits(pkt_info->qsel, RTW_TX_DESC_W1_QSEL) |
++		      le32_encode_bits(pkt_info->rate_id, RTW8189E_TXD_W1_RATE_ID) |
++		      le32_encode_bits(pkt_info->nav_use_hdr, RTW8189E_TXD_W1_NAVUSEHDR) |
++		      le32_encode_bits(pkt_info->sec_type, RTW_TX_DESC_W1_SEC_TYPE) |
++		      le32_encode_bits(pkt_info->pkt_offset, RTW8189E_TXD_W1_PKT_OFFSET);
++
++	tx_desc->w2 = le32_encode_bits(pkt_info->ampdu_en, RTW_TX_DESC_W2_AGG_EN) |
++		      le32_encode_bits(!pkt_info->ampdu_en, RTW8189E_TXD_W2_BK) |
++		      le32_encode_bits(pkt_info->report, RTW_TX_DESC_W2_SPE_RPT) |
++		      le32_encode_bits(pkt_info->ampdu_density, RTW_TX_DESC_W2_AMPDU_DEN) |
++		      le32_encode_bits(pkt_info->bt_null, RTW_TX_DESC_W2_BT_NULL);
++
++	tx_desc->w3 = le32_encode_bits(pkt_info->seq, RTW8189E_TXD_W3_SW_SEQ) |
++		      le32_encode_bits(pkt_info->en_hwseq, RTW8189E_TXD_W3_EN_HWSEQ);
++
++	tx_desc->w4 = le32_encode_bits(pkt_info->hw_ssn_sel, RTW8189E_TXD_W4_HW_SSN_SEL) |
++		      le32_encode_bits(pkt_info->use_rate, RTW8189E_TXD_W4_USE_RATE) |
++		      le32_encode_bits(pkt_info->dis_rate_fallback, RTW8189E_TXD_W4_DISDATAFB) |
++		      le32_encode_bits(pkt_info->rts, RTW8189E_TXD_W4_USE_RTS) |
++		      le32_encode_bits(pkt_info->rts, RTW8189E_TXD_W4_HW_RTS_EN) |
++		      le32_encode_bits(data_sc, RTW8189E_TXD_W4_DATA_SC) |
++		      le32_encode_bits(pkt_info->stbc, RTW8189E_TXD_W4_DATA_STBC) |
++		      le32_encode_bits(pkt_info->short_gi, RTW8189E_TXD_W4_DATA_SHORT) |
++		      le32_encode_bits(bw40, RTW8189E_TXD_W4_DATA_BW);
++
++	tx_desc->w5 = le32_encode_bits(pkt_info->rate, RTW8189E_TXD_W5_DATARATE) |
++		      le32_encode_bits(pkt_info->short_gi && pkt_info->rate >= DESC_RATEMCS0,
++				       RTW8189E_TXD_W5_SGI) |
++		      le32_encode_bits(0xf, RTW8189E_TXD_W5_RTS_FB_LIMIT);
++
++	if (rtwdev->chip->old_datarate_fb_limit)
++		tx_desc->w5 |= le32_encode_bits(0x1f, RTW8189E_TXD_W5_DATARATE_FB_LIMIT);
++
++	tx_desc->w6 = le32_encode_bits(pkt_info->ampdu_factor,
++				       RTW8189E_TXD_W6_MAX_AGG_NUM);
++
++	tx_desc->w7 = le32_encode_bits(pkt_info->sn, RTW8189E_TXD_W7_SW_DEFINE);
++
++	if (pkt_info->rts) {
++		tx_desc->w4 |= le32_encode_bits(DESC_RATE24M, RTW8189E_TXD_W4_RTSRATE) |
++			       le32_encode_bits(1, RTW8189E_TXD_W4_RTS_SHORT);
++	}
++}
++
++static void rtw8189e_query_rx_desc(struct rtw_dev *rtwdev, void *rx_desc8,
++				   struct rtw_rx_pkt_stat *pkt_stat)
++{
++	struct rtw_rx_desc *rx_desc = rx_desc8;
++	u32 enc_type, swdec;
++	u8 rpt_sel;
++
++	rpt_sel = le32_get_bits(rx_desc->w3, RTW8189E_RXD_W3_RPT_SEL);
++	pkt_stat->rpt_sel = rpt_sel;
++	pkt_stat->is_c2h = rpt_sel != RTW8189E_RX_RPT_NORMAL;
++
++	if (rpt_sel == RTW8189E_RX_RPT_TX1) {
++		pkt_stat->pkt_len = RTW8189E_TX_RPT1_LEN;
++		return;
++	}
++
++	if (rpt_sel == RTW8189E_RX_RPT_TX2) {
++		pkt_stat->pkt_len = le32_get_bits(rx_desc->w0,
++						  RTW8189E_RXD_W0_TXRPT2_LEN);
++		return;
++	}
++
++	if (rpt_sel == RTW8189E_RX_RPT_HIS) {
++		pkt_stat->pkt_len = le32_get_bits(rx_desc->w0,
++						  RTW_RX_DESC_W0_PKT_LEN);
++		return;
++	}
++
++	pkt_stat->pkt_len = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_PKT_LEN);
++	pkt_stat->crc_err = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_CRC32);
++	pkt_stat->icv_err = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_ICV_ERR);
++	pkt_stat->drv_info_sz = le32_get_bits(rx_desc->w0,
++					      RTW_RX_DESC_W0_DRV_INFO_SIZE);
++	enc_type = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_ENC_TYPE);
++	pkt_stat->shift = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_SHIFT);
++	pkt_stat->phy_status = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_PHYST);
++	swdec = le32_get_bits(rx_desc->w0, RTW_RX_DESC_W0_SWDEC);
++	pkt_stat->decrypted = !swdec && enc_type != RX_DESC_ENC_NONE;
++
++	pkt_stat->cam_id = le32_get_bits(rx_desc->w1, RTW8189E_RXD_W1_MACID);
++	pkt_stat->rate = le32_get_bits(rx_desc->w3, RTW8189E_RXD_W3_RX_RATE);
++	pkt_stat->bw = le32_get_bits(rx_desc->w3, RTW8189E_RXD_W3_BW) ?
++		       RTW_CHANNEL_WIDTH_40 : RTW_CHANNEL_WIDTH_20;
++	pkt_stat->tsf_low = le32_get_bits(rx_desc->w5, RTW_RX_DESC_W5_TSFL);
++}
++
++static void rtw8189e_rx_rpt_handle(struct rtw_dev *rtwdev, struct sk_buff *skb,
++				   u32 pkt_offset, u8 rpt_sel)
++{
++	/*
++	 * 8189E/S9082C delivers TX ACK status as TX_REPORT1 and 8051 rate
++	 * statistics as TX_REPORT2 instead of standard rtw88 C2H packets.
++	 */
++	if (rpt_sel == RTW8189E_RX_RPT_TX1 &&
++	    skb->len >= pkt_offset + RTW8189E_TX_RPT1_LEN) {
++		const u8 *rpt = skb->data + pkt_offset;
++
++		if (rpt[0] & RTW8189E_TX_RPT1_CCX_INT)
++			rtw_tx_report_ack(rtwdev,
++					  rpt[RTW8189E_TX_RPT1_SW_DEFINE_OFF],
++					  !!(rpt[1] & RTW8189E_TX_RPT1_PKT_OK));
++	}
++
++	dev_kfree_skb_any(skb);
++}
++
++static void rtw8189e_fill_txdesc_checksum(struct rtw_dev *rtwdev,
++					  struct rtw_tx_pkt_info *pkt_info,
++					  u8 *txdesc)
++{
++	fill_txdesc_checksum_common(txdesc, 16);
++}
++
++static enum rtw_dma_mapping rtw8189e_tx_queue_to_prio(const struct rtw_rqpn *rqpn,
++						      enum rtw_tx_queue_type queue)
++{
++	switch (queue) {
++	case RTW_TX_QUEUE_VO:
++		return rqpn->dma_map_vo;
++	case RTW_TX_QUEUE_VI:
++		return rqpn->dma_map_vi;
++	case RTW_TX_QUEUE_BE:
++		return rqpn->dma_map_be;
++	case RTW_TX_QUEUE_BK:
++		return rqpn->dma_map_bk;
++	case RTW_TX_QUEUE_MGMT:
++		return rqpn->dma_map_mg;
++	case RTW_TX_QUEUE_BCN:
++	case RTW_TX_QUEUE_HI0:
++	case RTW_TX_QUEUE_H2C:
++		return rqpn->dma_map_hi;
++	default:
++		return RTW_DMA_MAPPING_UNDEF;
++	}
++}
++
++static u32 rtw8189e_sdio_to_bus_offset(struct rtw_dev *rtwdev, u32 addr)
++{
++	switch (addr & RTW_SDIO_BUS_MSK) {
++	case WLAN_IOREG_OFFSET:
++		addr &= WLAN_IOREG_REG_MSK;
++		if (addr < RTW8189E_SDIO_MAC_OFFSET)
++			addr += RTW8189E_SDIO_MAC_OFFSET;
++		addr |= FIELD_PREP(REG_SDIO_CMD_ADDR_MSK,
++				   REG_SDIO_CMD_ADDR_MAC_REG);
++		break;
++	case SDIO_LOCAL_OFFSET:
++		addr &= SDIO_LOCAL_REG_MSK;
++		addr |= RTW8189E_SDIO_LOCAL_BASE;
++		break;
++	default:
++		rtw_warn(rtwdev, "Cannot convert addr 0x%08x to bus offset",
++			 addr);
++	}
++
++	return addr;
++}
++
++/*
++ * S9082C routes internal HIGH/NORMAL/LOW hardware queues to SDIO bus ports
++ * LOW/HIGH/NORMAL while still reporting free pages in standard
++ * BIT_FREE_TXPG_{HIGH,NORMAL,LOW} fields.
++ */
++static u32 rtw8189e_sdio_get_tx_addr(struct rtw_dev *rtwdev, size_t size,
++				     enum rtw_tx_queue_type queue)
++{
++	enum rtw_dma_mapping prio = rtw8189e_tx_queue_to_prio(rtwdev->fifo.rqpn,
++							      queue);
++	u32 port;
++
++	switch (prio) {
++	case RTW_DMA_MAPPING_HIGH:
++		port = REG_SDIO_CMD_ADDR_TXFF_LOW;
++		break;
++	case RTW_DMA_MAPPING_NORMAL:
++		port = REG_SDIO_CMD_ADDR_TXFF_HIGH;
++		break;
++	case RTW_DMA_MAPPING_LOW:
++		port = REG_SDIO_CMD_ADDR_TXFF_NORMAL;
++		break;
++	default:
++		rtw_warn(rtwdev, "Unsupported queue for TX addr: 0x%02x\n",
++			 queue);
++		return 0;
++	}
++
++	return FIELD_PREP(REG_SDIO_CMD_ADDR_MSK, port) + DIV_ROUND_UP(size, 4);
++}
++
++static int rtw8189e_sdio_check_tx_credits(struct rtw_dev *rtwdev, u8 queue,
++					  size_t count)
++{
++	enum rtw_dma_mapping prio = rtw8189e_tx_queue_to_prio(rtwdev->fifo.rqpn,
++							      queue);
++	unsigned int pages_free, pages_needed;
++	u32 free_txpg;
++
++	/* Reserved-page/beacon FIFO downloads bypass OQT scheduling */
++	if (queue != RTW_TX_QUEUE_BCN &&
++	    !rtw_read8(rtwdev, RTW8189E_SDIO_OQT_FREE_PG)) {
++		rtw_dbg(rtwdev, RTW_DBG_SDIO, "No free OQT space for queue %u\n",
++			queue);
++		return -EBUSY;
++	}
++
++	free_txpg = rtw_read32(rtwdev, REG_SDIO_FREE_TXPG);
++
++	switch (prio) {
++	case RTW_DMA_MAPPING_HIGH:
++		pages_free = u32_get_bits(free_txpg, BIT_FREE_TXPG_HIGH);
++		break;
++	case RTW_DMA_MAPPING_NORMAL:
++		pages_free = u32_get_bits(free_txpg, BIT_FREE_TXPG_NORMAL);
++		break;
++	case RTW_DMA_MAPPING_LOW:
++		pages_free = u32_get_bits(free_txpg, BIT_FREE_TXPG_LOW);
++		break;
++	default:
++		rtw_warn(rtwdev, "Unknown mapping for queue %u\n", queue);
++		return -EINVAL;
++	}
++
++	pages_free += u32_get_bits(free_txpg, BIT_FREE_TXPG_PUB);
++	pages_needed = DIV_ROUND_UP(count, rtwdev->chip->page_size);
++	if (pages_needed > pages_free) {
++		rtw_dbg(rtwdev, RTW_DBG_SDIO,
++			"Not enough free pages (%u needed, %u free) in queue %u for %zu bytes\n",
++			pages_needed, pages_free, queue, count);
++		return -EBUSY;
++	}
++
++	return 0;
++}
++
++static void rtw8189e_sdio_enable_rx_agg(struct rtw_dev *rtwdev)
++{
++	rtw_write16(rtwdev, REG_RXDMA_AGG_PG_TH,
++		    FIELD_PREP(BIT_RXDMA_AGG_PG_TH, RTW8189E_RX_AGG_PG_TH) |
++		    FIELD_PREP(BIT_DMA_AGG_TO_V1, RTW8189E_RX_AGG_TO));
++	rtw_write8_set(rtwdev, REG_TXDMA_PQ_MAP, BIT_RXDMA_AGG_EN);
++	rtw_write8_set(rtwdev, REG_RXDMA_MODE, BIT_DMA_MODE);
++}
++
++static bool rtw8189e_sdio_use_cmd52(u32 addr)
++{
++	u32 fw_bus_addr = FIELD_PREP(REG_SDIO_CMD_ADDR_MSK,
++				     REG_SDIO_CMD_ADDR_MAC_REG) +
++			  RTW8189E_SDIO_MAC_OFFSET + FW_START_ADDR_LEGACY;
++
++	if ((addr & ~SDIO_LOCAL_REG_MSK) == RTW8189E_SDIO_LOCAL_BASE)
++		return true;
++
++	if ((addr & FIELD_PREP(REG_SDIO_CMD_ADDR_MSK,
++			       REG_SDIO_CMD_ADDR_MAC_REG)) &&
++	    ((addr & SDIO_LOCAL_REG_MSK) < RTW8189E_SDIO_IOREG_DIRECT_MAX ||
++	     (addr & ~SDIO_LOCAL_REG_MSK) == fw_bus_addr))
++		return true;
++
++	return false;
++}
++
++static void rtw8189e_coex_cfg_init(struct rtw_dev *rtwdev)
++{
++}
++
++static void rtw8189e_coex_cfg_gnt_fix(struct rtw_dev *rtwdev)
++{
++}
++
++static void rtw8189e_coex_cfg_gnt_debug(struct rtw_dev *rtwdev)
++{
++}
++
++static void rtw8189e_coex_cfg_rfe_type(struct rtw_dev *rtwdev)
++{
++}
++
++static void rtw8189e_coex_cfg_wl_tx_power(struct rtw_dev *rtwdev, u8 wl_pwr)
++{
++}
++
++static void rtw8189e_coex_cfg_wl_rx_gain(struct rtw_dev *rtwdev, bool low_gain)
++{
++}
++
++static const u8 wl_rssi_step_8189e[] = {101, 45, 101, 40};
++static const u8 bt_rssi_step_8189e[] = {101, 101, 101, 101};
++
++static const struct coex_rf_para rf_para_tx_8189e[] = {
++	{0, 0, false, 7},
++	{0, 20, false, 7},
++	{8, 17, true, 4},
++	{7, 18, true, 4},
++	{6, 19, true, 4},
++	{5, 20, true, 4}
++};
++
++static const struct coex_rf_para rf_para_rx_8189e[] = {
++	{0, 0, false, 7},
++	{0, 20, false, 7},
++	{3, 24, true, 5},
++	{2, 26, true, 5},
++	{1, 27, true, 5},
++	{0, 28, true, 5}
++};
++
++static_assert(ARRAY_SIZE(rf_para_tx_8189e) == ARRAY_SIZE(rf_para_rx_8189e));
++
++static const struct rtw_chip_ops rtw8189e_ops = {
++	.power_on		= rtw_power_on,
++	.power_off		= rtw_power_off,
++	.mac_init		= rtw8189e_mac_init,
++	.mac_postinit		= rtw8189e_mac_postinit,
++	.read_efuse		= rtw8189e_read_efuse,
++	.init_system_cfg	= rtw8189e_init_system_cfg,
++	.download_fw		= rtw8189e_download_fw,
++	.init_trx_cfg		= rtw8189e_init_trx_cfg,
++	.phy_set_param		= rtw8189e_phy_set_param,
++	.set_channel		= rtw8189e_set_channel,
++	.query_phy_status	= rtw8189e_query_phy_status,
++	.read_rf		= rtw8189e_read_rf,
++	.write_rf		= rtw8189e_write_rf,
++	.set_tx_power_index	= rtw8723x_set_tx_power_index,
++	.cfg_ldo25		= rtw8723x_cfg_ldo25,
++	.efuse_grant		= rtw8723x_efuse_grant,
++	.false_alarm_statistics	= rtw8723x_false_alarm_statistics,
++	.phy_calibration	= rtw8189e_phy_calibration,
++	.cck_pd_set		= rtw_phy_cck_pd_set,
++	.pwr_track		= rtw8189e_pwr_track,
++	.fill_txdesc		= rtw8189e_fill_txdesc,
++	.query_rx_desc		= rtw8189e_query_rx_desc,
++	.rx_rpt_handle		= rtw8189e_rx_rpt_handle,
++	.fill_txdesc_checksum	= rtw8189e_fill_txdesc_checksum,
++	.sdio_to_bus_offset	= rtw8189e_sdio_to_bus_offset,
++	.sdio_get_tx_addr	= rtw8189e_sdio_get_tx_addr,
++	.sdio_check_tx_credits	= rtw8189e_sdio_check_tx_credits,
++	.sdio_enable_rx_agg	= rtw8189e_sdio_enable_rx_agg,
++	.sdio_use_cmd52		= rtw8189e_sdio_use_cmd52,
++	.coex_set_init		= rtw8189e_coex_cfg_init,
++	.coex_set_gnt_fix	= rtw8189e_coex_cfg_gnt_fix,
++	.coex_set_gnt_debug	= rtw8189e_coex_cfg_gnt_debug,
++	.coex_set_rfe_type	= rtw8189e_coex_cfg_rfe_type,
++	.coex_set_wl_tx_power	= rtw8189e_coex_cfg_wl_tx_power,
++	.coex_set_wl_rx_gain	= rtw8189e_coex_cfg_wl_rx_gain,
++};
++
++const struct rtw_chip_info rtw8189e_hw_spec = {
++	.ops = &rtw8189e_ops,
++	.id = RTW_CHIP_TYPE_8189E,
++	.fw_name = "rtw88/rtw8189e_fw.bin",
++	.wlan_cpu = RTW_WCPU_8051,
++	.tx_pkt_desc_sz = 32,
++	.tx_buf_desc_sz = 16,
++	.rx_pkt_desc_sz = 24,
++	.rx_buf_desc_sz = 8,
++	.phy_efuse_size = 512,
++	.log_efuse_size = 512,
++	.ptct_efuse_size = 0,
++	.txff_size = 32768,
++	.rxff_size = 10240,
++	.rsvd_drv_pg_num = 8,
++	.txgi_factor = 1,
++	.is_pwr_by_rate_dec = true,
++	.max_power_index = 0x3f,
++	.csi_buf_pg_num = 0,
++	.band = RTW_BAND_2G,
++	.page_size = TX_PAGE_SIZE,
++	.dig_min = 0x20,
++	.hw_feature_report = false,
++	.c2h_ra_report_size = 0,
++	.old_datarate_fb_limit = true,
++	.path_div_supported = false,
++	.ht_supported = true,
++	.vht_supported = false,
++	.lps_deep_mode_supported = 0,
++	.sys_func_en = 0xfd,
++	.pwr_on_seq = rtw8189e_card_enable_flow,
++	.pwr_off_seq = rtw8189e_card_disable_flow,
++	.rqpn_table = rtw8189e_rqpn_table,
++	.prioq_addrs = &rtw8723x_common.prioq_addrs,
++	.dig = rtw8723x_common.dig,
++	.rf_sipi_addr = {0x840, 0x844},
++	.rf_sipi_read_addr = rtw8723x_common.rf_sipi_addr,
++	.agc_tbl = &rtw8189e_agc_tbl,
++	.bb_tbl = &rtw8189e_bb_tbl,
++	.rf_tbl = {&rtw8189e_rf_a_tbl},
++	.rfe_defs = rtw8189e_rfe_defs,
++	.rfe_defs_size = ARRAY_SIZE(rtw8189e_rfe_defs),
++	.iqk_threshold = 8,
++	.rx_ldpc = false,
++	.tx_stbc = false,
++	.ampdu_density = IEEE80211_HT_MPDU_DENSITY_16,
++	.max_scan_ie_len = IEEE80211_MAX_DATA_LEN,
++	.sdio_reg_scrambling = true,
++	.sdio_rx_align = 128,
++
++	.coex_para_ver = 0,
++	.wl_rssi_step = wl_rssi_step_8189e,
++	.bt_rssi_step = bt_rssi_step_8189e,
++	.wl_rf_para_num = ARRAY_SIZE(rf_para_tx_8189e),
++	.wl_rf_para_tx = rf_para_tx_8189e,
++	.wl_rf_para_rx = rf_para_rx_8189e,
++	.coex_info_hw_regs_num = 0,
++	.coex_info_hw_regs = NULL,
++};
++EXPORT_SYMBOL(rtw8189e_hw_spec);
++
++MODULE_AUTHOR("Alex Novak <neur-alx@agentmail.to>");
++MODULE_DESCRIPTION("Realtek 802.11n wireless 8189e (S9082C) chip core");
++MODULE_LICENSE("Dual BSD/GPL");
++MODULE_FIRMWARE("rtw88/rtw8189e_fw.bin");
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8189e.h b/drivers/net/wireless/realtek/rtw88/rtw8189e.h
+new file mode 100644
+index 000000000000..91d46b7d21d8
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw88/rtw8189e.h
+@@ -0,0 +1,11 @@
++/* SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause */
++/* Copyright(c) 2026 Realtek Corporation
++ * Copyright(c) 2026 Alex Novak <neur-alx@agentmail.to>
++ */
++
++#ifndef __RTW8189E_H__
++#define __RTW8189E_H__
++
++extern const struct rtw_chip_info rtw8189e_hw_spec;
++
++#endif
+-- 
+2.43.0
+

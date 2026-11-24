@@ -1,7 +1,7 @@
-From 02ffd8b1fba27dab573be8afe0abaec26ae9522d Mon Sep 17 00:00:00 2001
+From 76c59959b38d7fdf44dae76a501827cd42941643 Mon Sep 17 00:00:00 2001
 From: Ronald Claveau <linux-kernel-dev@aliel.fr>
 Date: Fri, 23 Oct 2026 14:53:53 +0200
-Subject: [PATCH 029/212] FROMGIT(7.5): clk: meson: g12a: fix swapped VID_PLL
+Subject: [PATCH 029/232] FROMGIT(7.5): clk: meson: g12a: fix swapped VID_PLL
  and VID_PLL_DIV clock ids for sm1
 
 In sm1 onecell data table CLKID_VID_PLL points to g12a_vid_pll_div

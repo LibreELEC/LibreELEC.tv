@@ -1,7 +1,7 @@
-From 4cf17dc580a1331f582b5ff4ec09f1e277d1134d Mon Sep 17 00:00:00 2001
+From e6b968b888427d226922366fb873ae519d48c92b Mon Sep 17 00:00:00 2001
 From: Jiebing Chen <jiebing.chen@amlogic.com>
 Date: Tue, 10 Nov 2026 10:28:26 +0800
-Subject: [PATCH 021/212] FROMGIT(7.5): ASoC: meson: g12a-toacodec: Add S4
+Subject: [PATCH 021/232] FROMGIT(7.5): ASoC: meson: g12a-toacodec: Add S4
  tocodec driver
 
 The S4 requires additional clock control bits to be turn on while enabled.

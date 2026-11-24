@@ -1,7 +1,7 @@
-From 87229665134d79efc7d9b31db839b55c31585eb7 Mon Sep 17 00:00:00 2001
+From 346b1de124f3458910cf3f75ba632a029598daf8 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 6 Nov 2021 13:01:08 +0000
-Subject: [PATCH 008/212] LOCAL: arm64: dts: meson: add rtc/vrtc aliases to
+Subject: [PATCH 008/232] LOCAL: arm64: dts: meson: add rtc/vrtc aliases to
  Khadas VIM2
 
 Add aliases to ensure the vrtc time (which normally proves first) is /dev/rtc1

@@ -1,0 +1,47 @@
+From babc364aa168911283a0e1e03b65d54fbab86678 Mon Sep 17 00:00:00 2001
+From: Hungyu Lin <dennylin0707@gmail.com>
+Date: Fri, 9 Oct 2026 01:49:41 +0000
+Subject: [PATCH 034/232] FROMGIT(7.5): wifi: rtw88: sdio: copy RX status after
+ updating the frequency
+
+rtw_sdio_rx_skb() copies rx_status to the skb before calling
+rtw_update_rx_freq_for_invalid(). If the frequency is corrected, the skb
+still carries the old value when it is passed to mac80211.
+
+Move the copy after the frequency update, as the PCI and USB RX paths
+already do.
+
+Fixes: 53ed4b25a79a ("wifi: rtw88: 8822c: Parse channel from IE to correct invalid hardware reports")
+Signed-off-by: Hungyu Lin <dennylin0707@gmail.com>
+Reviewed-by: Luka Gejak <luka.gejak@linux.dev>
+Acked-by: Ping-Ke Shih <pkshih@realtek.com>
+Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+Link: https://patch.msgid.link/20261009014941.29137-1-dennylin0707@gmail.com
+---
+ drivers/net/wireless/realtek/rtw88/sdio.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/sdio.c b/drivers/net/wireless/realtek/rtw88/sdio.c
+index 83e9b301ae9b..b5c6b4f1e837 100644
+--- a/drivers/net/wireless/realtek/rtw88/sdio.c
++++ b/drivers/net/wireless/realtek/rtw88/sdio.c
+@@ -1335,8 +1335,6 @@ static void rtw_sdio_rx_skb(struct rtw_dev *rtwdev, struct sk_buff *skb,
+ 			    u32 pkt_offset, struct rtw_rx_pkt_stat *pkt_stat,
+ 			    struct ieee80211_rx_status *rx_status)
+ {
+-	*IEEE80211_SKB_RXCB(skb) = *rx_status;
+-
+ 	if (pkt_stat->is_c2h) {
+ 		skb_put(skb, pkt_stat->pkt_len + pkt_offset);
+ 		rtw_fw_c2h_cmd_rx_irqsafe(rtwdev, pkt_offset, skb);
+@@ -1349,6 +1347,7 @@ static void rtw_sdio_rx_skb(struct rtw_dev *rtwdev, struct sk_buff *skb,
+ 	rtw_update_rx_freq_for_invalid(rtwdev, skb, rx_status, pkt_stat);
+ 	rtw_rx_stats(rtwdev, pkt_stat->vif, skb);
+ 
++	*IEEE80211_SKB_RXCB(skb) = *rx_status;
+ 	ieee80211_rx_irqsafe(rtwdev->hw, skb);
+ }
+ 
+-- 
+2.43.0
+
