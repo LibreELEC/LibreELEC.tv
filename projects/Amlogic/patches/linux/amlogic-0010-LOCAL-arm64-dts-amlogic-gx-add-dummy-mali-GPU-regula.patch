@@ -1,7 +1,7 @@
-From bdb914114af9d676577209d7a4b61d72351d7689 Mon Sep 17 00:00:00 2001
+From 7d170bd3a6e7359bf363fac329ff08e01c050772 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 22 Jun 2026 14:02:14 +0000
-Subject: [PATCH 010/267] LOCAL: arm64: dts: amlogic: gx: add dummy mali GPU
+Subject: [PATCH 010/212] LOCAL: arm64: dts: amlogic: gx: add dummy mali GPU
  regulator
 
 The Mali GPU OPP table specifies an operating voltage so the lima

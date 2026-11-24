@@ -1,0 +1,37 @@
+From d3261027aca10c7f0540eac07372c18a2cf8ab88 Mon Sep 17 00:00:00 2001
+From: Carlo Caione <ccaione@baylibre.com>
+Date: Thu, 29 Oct 2026 19:37:36 +0100
+Subject: [PATCH 025/212] FROMGIT(7.5): clk: meson: s4: fix ENCP clock
+ selection
+
+The ENCP clock uses the wrong selector bits. Change them from [23:20]
+to [27:24].
+
+See the S905Y4 datasheet v0.7, Table 7-58.
+
+Fixes: 57b55c76aaf1 ("clk: meson: S4: add support for Amlogic S4 SoC peripheral clock controller")
+Reviewed-by: Chuan Liu <chuan.liu@amlogic.com>
+Signed-off-by: Carlo Caione <ccaione@baylibre.com>
+Reviewed-by: Jerome Brunet <jbrunet@baylibre.com>
+Link: https://patch.msgid.link/20261029-upstream-clk-encp-sel-shift-v2-3-31ffbb6b82af@baylibre.com
+Signed-off-by: Jerome Brunet <jbrunet@baylibre.com>
+---
+ drivers/clk/meson/s4-peripherals.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/meson/s4-peripherals.c b/drivers/clk/meson/s4-peripherals.c
+index ba41fcd90588..33573eb85927 100644
+--- a/drivers/clk/meson/s4-peripherals.c
++++ b/drivers/clk/meson/s4-peripherals.c
+@@ -1114,7 +1114,7 @@ static struct clk_regmap s4_cts_encp_sel = {
+ 	.data = &(struct clk_regmap_mux_data){
+ 		.offset = CLKCTRL_VID_CLK_DIV,
+ 		.mask = 0xf,
+-		.shift = 20,
++		.shift = 24,
+ 		.table = s4_cts_parents_val_table,
+ 	},
+ 	.hw.init = &(struct clk_init_data){
+-- 
+2.43.0
+

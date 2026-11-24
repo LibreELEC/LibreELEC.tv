@@ -1,0 +1,69 @@
+From a5bb4530744356abfb9ef829cbe462efaed0a99f Mon Sep 17 00:00:00 2001
+From: Jiebing Chen <jiebing.chen@amlogic.com>
+Date: Tue, 1 Dec 2026 11:14:04 +0800
+Subject: [PATCH 019/212] FROMGIT(7.5): dt-bindings: clock: meson: Add audio
+ power domain for S4 soc
+
+The audio power domain has been found on S4 device.
+It must be enabled prior to audio operations.
+
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+Signed-off-by: Jiebing Chen <jiebing.chen@amlogic.com>
+Link: https://patch.msgid.link/20261201-audio_drvier-v9-1-cab2614f3807@amlogic.com
+Signed-off-by: Jerome Brunet <jbrunet@baylibre.com>
+---
+ .../bindings/clock/amlogic,axg-audio-clkc.yaml  | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/clock/amlogic,axg-audio-clkc.yaml b/Documentation/devicetree/bindings/clock/amlogic,axg-audio-clkc.yaml
+index fd7982dd4cea..75ddaf8d8091 100644
+--- a/Documentation/devicetree/bindings/clock/amlogic,axg-audio-clkc.yaml
++++ b/Documentation/devicetree/bindings/clock/amlogic,axg-audio-clkc.yaml
+@@ -20,6 +20,7 @@ properties:
+     enum:
+       - amlogic,axg-audio-clkc
+       - amlogic,g12a-audio-clkc
++      - amlogic,s4-audio-clkc
+       - amlogic,sm1-audio-clkc
+ 
+   '#clock-cells':
+@@ -100,6 +101,9 @@ properties:
+   resets:
+     description: internal reset line
+ 
++  power-domains:
++    maxItems: 1
++
+ required:
+   - compatible
+   - '#clock-cells'
+@@ -115,6 +119,7 @@ allOf:
+           contains:
+             enum:
+               - amlogic,g12a-audio-clkc
++              - amlogic,s4-audio-clkc
+               - amlogic,sm1-audio-clkc
+     then:
+       required:
+@@ -122,6 +127,18 @@ allOf:
+     else:
+       properties:
+         '#reset-cells': false
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - amlogic,s4-audio-clkc
++    then:
++      required:
++        - power-domains
++    else:
++      properties:
++        power-domains: false
+ 
+ additionalProperties: false
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,37 @@
+From 27f5a6e8df3e1b757961db85f22240e96053e44c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Christian=20Stefan=20K=C3=B6v=C3=A9r-Draxl?=
+ <ckoever@outlook.de>
+Date: Sun, 25 Oct 2026 20:22:01 +0100
+Subject: [PATCH 032/212] FROMGIT(7.5): dt-bindings: phy:
+ amlogic,g12a-usb2-phy: add S4 compatible
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The S4 USB2 PHY is the G12A/A1 design with a few different analog
+settings, so it needs its own compatible.
+
+Signed-off-by: Christian Stefan Kövér-Draxl <ckoever@outlook.de>
+Acked-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+Acked-by: Neil Armstrong <neil.armstrong@linaro.org>
+Link: https://patch.msgid.link/20261025192202.209045-2-christian.koever-draxl@student.uibk.ac.at
+Signed-off-by: Vinod Koul <vkoul@kernel.org>
+---
+ Documentation/devicetree/bindings/phy/amlogic,g12a-usb2-phy.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/amlogic,g12a-usb2-phy.yaml b/Documentation/devicetree/bindings/phy/amlogic,g12a-usb2-phy.yaml
+index 1a0c436b87a0..54058d2e6053 100644
+--- a/Documentation/devicetree/bindings/phy/amlogic,g12a-usb2-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/amlogic,g12a-usb2-phy.yaml
+@@ -15,6 +15,7 @@ properties:
+     enum:
+       - amlogic,g12a-usb2-phy
+       - amlogic,a1-usb2-phy
++      - amlogic,s4-usb2-phy
+ 
+   reg:
+     maxItems: 1
+-- 
+2.43.0
+

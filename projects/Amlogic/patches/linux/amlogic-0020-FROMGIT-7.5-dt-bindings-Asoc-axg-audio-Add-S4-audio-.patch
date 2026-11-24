@@ -1,0 +1,31 @@
+From dc53dc3bd01606c6e36a75501e96c49022a154fc Mon Sep 17 00:00:00 2001
+From: Jiebing Chen <jiebing.chen@amlogic.com>
+Date: Tue, 10 Nov 2026 10:28:25 +0800
+Subject: [PATCH 020/212] FROMGIT(7.5): dt-bindings: Asoc: axg-audio: Add S4
+ audio tocodec
+
+Add S4 SoC tocodec compatibility support.
+
+Acked-by: Rob Herring (Arm) <robh@kernel.org>
+Signed-off-by: Jiebing Chen <jiebing.chen@amlogic.com>
+Link: https://patch.msgid.link/20261110-audio_drvier-v8-2-1489241e4c83@amlogic.com
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ .../devicetree/bindings/sound/amlogic,g12a-toacodec.yaml         | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/sound/amlogic,g12a-toacodec.yaml b/Documentation/devicetree/bindings/sound/amlogic,g12a-toacodec.yaml
+index 23f82bb89750..7e053aaa0f59 100644
+--- a/Documentation/devicetree/bindings/sound/amlogic,g12a-toacodec.yaml
++++ b/Documentation/devicetree/bindings/sound/amlogic,g12a-toacodec.yaml
+@@ -25,6 +25,7 @@ properties:
+           - const: amlogic,g12a-toacodec
+       - items:
+           - enum:
++              - amlogic,s4-toacodec
+               - amlogic,sm1-toacodec
+           - const: amlogic,g12a-toacodec
+ 
+-- 
+2.43.0
+

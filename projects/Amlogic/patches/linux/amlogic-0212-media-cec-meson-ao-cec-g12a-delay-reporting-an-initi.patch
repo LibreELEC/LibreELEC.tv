@@ -1,0 +1,100 @@
+From 7edb8420ff528651d22ba44bf89f3b93c444be67 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Sat, 28 Nov 2026 00:38:11 +0000
+Subject: [PATCH 212/212] media: cec: meson: ao-cec-g12a: delay reporting an
+ initiator error
+
+The CECB controller raises INITIATOR_ERR immediately when a transmit is
+started while another initiator is using the bus. The CEC core retries
+an errored transmit straight away, so all attempts fail within a few
+milliseconds while the other frame is still on the bus. At boot this
+makes every logical address poll fail and the adapter falls back to
+Unregistered, leaving CEC unusable until it is reconfigured.
+
+Report the error after 100 ms, as the vendor driver does before its
+retries, so the next attempt starts after the bus is free.
+
+Fixes: b7778c46683c ("media: platform: meson: Add Amlogic Meson G12A AO CEC Controller driver")
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ .../media/cec/platform/meson/ao-cec-g12a.c    | 22 ++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/cec/platform/meson/ao-cec-g12a.c b/drivers/media/cec/platform/meson/ao-cec-g12a.c
+index 9eefc4323e58..febc690f8d44 100644
+--- a/drivers/media/cec/platform/meson/ao-cec-g12a.c
++++ b/drivers/media/cec/platform/meson/ao-cec-g12a.c
+@@ -21,6 +21,7 @@
+ #include <linux/interrupt.h>
+ #include <linux/reset.h>
+ #include <linux/slab.h>
++#include <linux/workqueue.h>
+ #include <linux/regmap.h>
+ #include <media/cec.h>
+ #include <media/cec-notifier.h>
+@@ -181,6 +182,7 @@ struct meson_ao_cec_g12a_device {
+ 	struct cec_notifier		*notify;
+ 	struct cec_adapter		*adap;
+ 	struct cec_msg			rx_msg;
++	struct delayed_work		tx_err_work;
+ 	struct clk			*oscin;
+ 	struct clk			*core;
+ 	const struct meson_ao_cec_g12a_data *data;
+@@ -450,6 +452,18 @@ static void meson_ao_cec_g12a_irq_rx(struct meson_ao_cec_g12a_device *ao_cec)
+ 	cec_received_msg(ao_cec->adap, &ao_cec->rx_msg);
+ }
+ 
++/* Raised at once if another initiator holds the bus, retry once it is free */
++#define CECB_TX_ERR_DELAY_MS		100
++
++static void meson_ao_cec_g12a_tx_err_work(struct work_struct *work)
++{
++	struct meson_ao_cec_g12a_device *ao_cec =
++		container_of(work, struct meson_ao_cec_g12a_device,
++			     tx_err_work.work);
++
++	cec_transmit_attempt_done(ao_cec->adap, CEC_TX_STATUS_ERROR);
++}
++
+ static irqreturn_t meson_ao_cec_g12a_irq(int irq, void *data)
+ {
+ 	struct meson_ao_cec_g12a_device *ao_cec = data;
+@@ -472,7 +486,8 @@ static irqreturn_t meson_ao_cec_g12a_irq_thread(int irq, void *data)
+ 
+ 	/* DONE can be raised together with INITIATOR_ERR */
+ 	if (stat & CECB_INTR_INITIATOR_ERR)
+-		cec_transmit_attempt_done(ao_cec->adap, CEC_TX_STATUS_ERROR);
++		schedule_delayed_work(&ao_cec->tx_err_work,
++				      msecs_to_jiffies(CECB_TX_ERR_DELAY_MS));
+ 	else if (stat & CECB_INTR_DONE)
+ 		cec_transmit_attempt_done(ao_cec->adap, CEC_TX_STATUS_OK);
+ 
+@@ -584,6 +599,7 @@ static int meson_ao_cec_g12a_adap_enable(struct cec_adapter *adap, bool enable)
+ 	struct meson_ao_cec_g12a_device *ao_cec = adap->priv;
+ 
+ 	meson_ao_cec_g12a_irq_setup(ao_cec, false);
++	cancel_delayed_work(&ao_cec->tx_err_work);
+ 
+ 	regmap_update_bits(ao_cec->regmap, CECB_GEN_CNTL_REG,
+ 			   CECB_GEN_CNTL_RESET, CECB_GEN_CNTL_RESET);
+@@ -651,6 +667,7 @@ static int meson_ao_cec_g12a_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	spin_lock_init(&ao_cec->cec_reg_lock);
++	INIT_DELAYED_WORK(&ao_cec->tx_err_work, meson_ao_cec_g12a_tx_err_work);
+ 	ao_cec->pdev = pdev;
+ 
+ 	ao_cec->adap = cec_allocate_adapter(&meson_ao_cec_g12a_ops, ao_cec,
+@@ -746,6 +763,9 @@ static void meson_ao_cec_g12a_remove(struct platform_device *pdev)
+ {
+ 	struct meson_ao_cec_g12a_device *ao_cec = platform_get_drvdata(pdev);
+ 
++	meson_ao_cec_g12a_irq_setup(ao_cec, false);
++	cancel_delayed_work_sync(&ao_cec->tx_err_work);
++
+ 	clk_disable_unprepare(ao_cec->core);
+ 
+ 	cec_notifier_cec_adap_unregister(ao_cec->notify, ao_cec->adap);
+-- 
+2.43.0
+
