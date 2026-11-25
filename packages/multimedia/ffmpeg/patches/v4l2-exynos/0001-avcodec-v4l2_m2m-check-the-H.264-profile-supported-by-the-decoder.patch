@@ -1,0 +1,178 @@
+From e8d17dc2ddc32c502a5c5f819596bdf1e6a578aa Mon Sep 17 00:00:00 2001
+From: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Date: Tue, 1 Dec 2026 13:36:36 +0900
+Subject: [PATCH] avcodec/v4l2_m2m: check the H.264 profile supported by the
+ decoder
+
+Some stateful decoders do not support all H.264 profiles and do not
+reject such streams either: the Exynos MFC outputs corrupted frames for
+High 10 streams, for example. The application has no way to fall back
+to another decoder.
+
+If the decoder reports the profiles it supports with the
+V4L2_CID_MPEG_VIDEO_H264_PROFILE menu control, check the profile of the
+stream when probing the devices, and skip the device if it is not
+supported. The profile is taken from the codec context, or from the SPS
+in the extradata with the existing H.264 parameter set parser, as the
+MediaCodec decoder does. Decoders that do not report the profiles are
+used as before.
+
+The s5p-mfc driver reports its H.264 profiles with a patch sent to
+linux-media:
+https://lore.kernel.org/all/20261130-s5p-mfc-seek-v1-3-6787e278c1d1@docomonet.jp/
+
+Tested on an ODROID-XU4 (Exynos5422, s5p-mfc) with Kodi on LibreELEC:
+High 10 streams now fall back to software decoding.
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+---
+ configure             |   2 +-
+ libavcodec/v4l2_m2m.c | 104 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 105 insertions(+), 1 deletion(-)
+
+diff --git a/configure b/configure
+index 9337636..14b891d 100755
+--- a/configure
++++ b/configure
+@@ -3645,7 +3645,7 @@ h264_rkmpp_encoder_deps="rkmpp"
+ h264_vaapi_encoder_select="atsc_a53 cbs_h264 vaapi_encode"
+ h264_vulkan_encoder_select="atsc_a53 cbs_h264 vulkan_encode"
+ h264_v4l2m2m_decoder_deps="v4l2_m2m h264_v4l2_m2m"
+-h264_v4l2m2m_decoder_select="h264_mp4toannexb_bsf"
++h264_v4l2m2m_decoder_select="h264_mp4toannexb_bsf h264parse"
+ h264_v4l2m2m_encoder_deps="v4l2_m2m h264_v4l2_m2m"
+ hevc_amf_encoder_deps="amf"
+ hevc_amf_decoder_deps="amf"
+diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
+index 07c7500..529cde2 100644
+--- a/libavcodec/v4l2_m2m.c
++++ b/libavcodec/v4l2_m2m.c
+@@ -33,6 +33,11 @@
+ #include "libavutil/imgutils.h"
+ #include "libavutil/pixfmt.h"
+ #include "libavutil/refstruct.h"
++#include "config_components.h"
++#if CONFIG_H264_V4L2M2M_DECODER
++#include "h264_parse.h"
++#include "h264_ps.h"
++#endif
+ #include "v4l2_context.h"
+ #include "v4l2_fmt.h"
+ #include "v4l2_m2m.h"
+@@ -98,6 +103,101 @@ static int v4l2_prepare_contexts(V4L2m2mContext *s, int probe)
+     return AVERROR(EINVAL);
+ }
+ 
++#if CONFIG_H264_V4L2M2M_DECODER
++/**
++ * H.264 profile (as AV_PROFILE_H264_*) from the codec context or the SPS
++ * in the extradata, AV_PROFILE_UNKNOWN if not found
++ */
++static int v4l2_h264_profile(AVCodecContext *avctx)
++{
++    H264ParamSets ps = { 0 };
++    int is_avc = 0, nal_length_size = 0;
++    int profile = AV_PROFILE_UNKNOWN;
++
++    if (avctx->profile != AV_PROFILE_UNKNOWN)
++        return avctx->profile;
++
++    if (!avctx->extradata_size)
++        return AV_PROFILE_UNKNOWN;
++
++    if (ff_h264_decode_extradata(avctx->extradata, avctx->extradata_size,
++                                 &ps, &is_avc, &nal_length_size, 0, avctx) >= 0) {
++        for (int i = 0; i < MAX_SPS_COUNT; i++) {
++            if (ps.sps_list[i]) {
++                profile = ff_h264_get_profile(ps.sps_list[i]);
++                break;
++            }
++        }
++    }
++    ff_h264_ps_uninit(&ps);
++
++    return profile;
++}
++
++static int v4l2_h264_profile_to_v4l2(int profile)
++{
++    switch (profile) {
++    case AV_PROFILE_H264_BASELINE:             return V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE;
++    case AV_PROFILE_H264_CONSTRAINED_BASELINE: return V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE;
++    case AV_PROFILE_H264_MAIN:                 return V4L2_MPEG_VIDEO_H264_PROFILE_MAIN;
++    case AV_PROFILE_H264_EXTENDED:             return V4L2_MPEG_VIDEO_H264_PROFILE_EXTENDED;
++    case AV_PROFILE_H264_HIGH:                 return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH;
++    case AV_PROFILE_H264_HIGH_10:              return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_10;
++    case AV_PROFILE_H264_HIGH_10_INTRA:        return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_10_INTRA;
++    case AV_PROFILE_H264_HIGH_422:             return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_422;
++    case AV_PROFILE_H264_HIGH_422_INTRA:       return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_422_INTRA;
++    case AV_PROFILE_H264_HIGH_444_PREDICTIVE:  return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_444_PREDICTIVE;
++    case AV_PROFILE_H264_HIGH_444_INTRA:       return V4L2_MPEG_VIDEO_H264_PROFILE_HIGH_444_INTRA;
++    case AV_PROFILE_H264_CAVLC_444:            return V4L2_MPEG_VIDEO_H264_PROFILE_CAVLC_444_INTRA;
++    case AV_PROFILE_H264_MULTIVIEW_HIGH:       return V4L2_MPEG_VIDEO_H264_PROFILE_MULTIVIEW_HIGH;
++    case AV_PROFILE_H264_STEREO_HIGH:          return V4L2_MPEG_VIDEO_H264_PROFILE_STEREO_HIGH;
++    }
++    return -1;
++}
++
++static int v4l2_menu_has(int fd, uint32_t id, int index)
++{
++    struct v4l2_querymenu qm = { .id = id, .index = index };
++
++    return index >= 0 && !ioctl(fd, VIDIOC_QUERYMENU, &qm);
++}
++
++/**
++ * If the decoder reports the H.264 profiles it supports, check the profile
++ * of the stream
++ */
++static int v4l2_check_h264_profile(V4L2m2mContext *s)
++{
++    AVCodecContext *avctx = s->avctx;
++    struct v4l2_queryctrl qc = { .id = V4L2_CID_MPEG_VIDEO_H264_PROFILE };
++    int profile, index;
++
++    if (!av_codec_is_decoder(avctx->codec) || avctx->codec_id != AV_CODEC_ID_H264)
++        return 0;
++
++    profile = v4l2_h264_profile(avctx);
++    index = v4l2_h264_profile_to_v4l2(profile);
++    if (index < 0)
++        return 0;
++
++    if (ioctl(s->fd, VIDIOC_QUERYCTRL, &qc) || qc.type != V4L2_CTRL_TYPE_MENU)
++        return 0; /* not reported */
++
++    if (v4l2_menu_has(s->fd, qc.id, index))
++        return 0;
++
++    /* constrained baseline streams are also baseline and main streams */
++    if (index == V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE &&
++        (v4l2_menu_has(s->fd, qc.id, V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE) ||
++         v4l2_menu_has(s->fd, qc.id, V4L2_MPEG_VIDEO_H264_PROFILE_MAIN)))
++        return 0;
++
++    av_log(avctx, AV_LOG_VERBOSE, "H.264 profile %d not supported by %s\n",
++           profile, s->devname);
++    return AVERROR(ENOTSUP);
++}
++#endif
++
+ static int v4l2_probe_driver(V4L2m2mContext *s)
+ {
+     void *log_ctx = s->avctx;
+@@ -123,6 +223,10 @@ static int v4l2_probe_driver(V4L2m2mContext *s)
+         goto done;
+     }
+ 
++#if CONFIG_H264_V4L2M2M_DECODER
++    ret = v4l2_check_h264_profile(s);
++#endif
++
+ done:
+     if (close(s->fd) < 0) {
+         ret = AVERROR(errno);
+-- 
+2.43.0
+
