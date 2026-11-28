@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="hddtemp"
-PKG_VERSION="0.4.4"
-PKG_SHA256="e4a60223fdec5adcbf4cf6d2fe5c4a5c2eef256c7b89f8deab0e921a1f631daa"
+PKG_VERSION="0.4.5"
+PKG_SHA256="cfb715a8b264baa4afc3754c0f8a0bcf39165d31818501fcf2f32cfb55931ee3"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://savannah.nongnu.org/projects/hddtemp"
 PKG_URL="https://github.com/vitlav/hddtemp/archive/v${PKG_VERSION}.tar.gz"
