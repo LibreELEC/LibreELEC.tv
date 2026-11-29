@@ -2,8 +2,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="rust"
-PKG_VERSION="1.100.0"
-PKG_SHA256="e8904548563117043c24a67c4967119b7c9ed304821988283e7681122ceec98b"
+PKG_VERSION="1.100.1"
+PKG_SHA256="67a6e519b177b5f62cb3685a200527fc0fc685df40a33ca2017f14bafd6bf710"
 PKG_LICENSE="MIT OR Apache-2.0"
 PKG_SITE="https://www.rust-lang.org"
 PKG_URL="https://static.rust-lang.org/dist/rustc-${PKG_VERSION}-src.tar.gz"
