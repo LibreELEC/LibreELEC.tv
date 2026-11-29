@@ -1,7 +1,7 @@
-From d5122f38f7d304bc0109c5f3f0a577b2e7fe7a80 Mon Sep 17 00:00:00 2001
+From 692976549d0786cb6d87656a90287ccc20bf7923 Mon Sep 17 00:00:00 2001
 From: Vincent Herbst <superuser404@tuta.com>
 Date: Thu, 10 Sep 2026 12:26:58 +0200
-Subject: [PATCH 1/4] avcodec/vc1_parser: report no picture type until one has
+Subject: [PATCH 1/3] avcodec/vc1_parser: report no picture type until one has
  been read
 
 av_parser_init() leaves pict_type at AV_PICTURE_TYPE_I, and this parser
@@ -31,7 +31,7 @@ All nine vc1 FATE tests pass.
  1 file changed, 5 insertions(+)
 
 diff --git a/libavcodec/vc1_parser.c b/libavcodec/vc1_parser.c
-index 595d066dea84..fa7e8120fd5a 100644
+index 595d066..fa7e812 100644
 --- a/libavcodec/vc1_parser.c
 +++ b/libavcodec/vc1_parser.c
 @@ -261,6 +261,11 @@ static int vc1_parse(AVCodecParserContext *s,
@@ -46,11 +46,14 @@ index 595d066dea84..fa7e8120fd5a 100644
      vpc->v.s.slice_context_count = 1;
      vpc->v.first_pic_header_flag = 1;
      vpc->v.parse_only = 1;
+-- 
+2.47.3
 
-From fd3f1bbfddc9b57d4455b88dc92dd6501bb7ca8b Mon Sep 17 00:00:00 2001
+
+From 3d451319c789abbf66046517fdc32c5462f234bc Mon Sep 17 00:00:00 2001
 From: Vincent Herbst <superuser404@tuta.com>
 Date: Mon, 21 Sep 2026 20:26:33 +0200
-Subject: [PATCH 2/4] avcodec/vc1: move the extradata header walk into vc1.c
+Subject: [PATCH 2/3] avcodec/vc1: move the extradata header walk into vc1.c
 
 vc1_decode_init() walks the markers of VC1/WVC1/WVP2 extradata and hands
 every sequence header and entry point it finds to the readers in vc1.c.
@@ -70,7 +73,7 @@ it hits exactly as before.
  3 files changed, 70 insertions(+), 41 deletions(-)
 
 diff --git a/libavcodec/vc1.c b/libavcodec/vc1.c
-index fc7b45d663f7..fa85aae2a5e1 100644
+index ab247f0..6806608 100644
 --- a/libavcodec/vc1.c
 +++ b/libavcodec/vc1.c
 @@ -26,6 +26,7 @@
@@ -81,7 +84,7 @@ index fc7b45d663f7..fa85aae2a5e1 100644
  #include "avcodec.h"
  #include "decode.h"
  #include "mpegvideo.h"
-@@ -558,6 +559,55 @@ int ff_vc1_decode_entry_point(AVCodecContext *avctx, VC1Context *v, GetBitContex
+@@ -551,6 +552,55 @@ int ff_vc1_decode_entry_point(AVCodecContext *avctx, VC1Context *v, GetBitContex
      return 0;
  }
  
@@ -138,7 +141,7 @@ index fc7b45d663f7..fa85aae2a5e1 100644
  #define INIT_LUT(lumscale, lumshift, luty, lutuv, chain) do {                 \
          int scale, shift, i;                                                  \
 diff --git a/libavcodec/vc1.h b/libavcodec/vc1.h
-index f2a52c19c18a..006cefd58e29 100644
+index f2a52c1..006cefd 100644
 --- a/libavcodec/vc1.h
 +++ b/libavcodec/vc1.h
 @@ -417,6 +417,22 @@ int ff_vc1_decode_sequence_header(AVCodecContext *avctx, VC1Context *v, GetBitCo
@@ -165,10 +168,10 @@ index f2a52c19c18a..006cefd58e29 100644
  int ff_vc1_parse_frame_header_adv(VC1Context *v, GetBitContext *gb);
  void ff_vc1_init_common(VC1Context *v);
 diff --git a/libavcodec/vc1dec.c b/libavcodec/vc1dec.c
-index 38ea35384e82..2febacc6be32 100644
+index 6ad4f9c..01ddc15 100644
 --- a/libavcodec/vc1dec.c
 +++ b/libavcodec/vc1dec.c
-@@ -662,53 +662,16 @@ static av_cold int vc1_decode_init(AVCodecContext *avctx)
+@@ -659,53 +659,16 @@ static av_cold int vc1_decode_init(AVCodecContext *avctx)
              av_log(avctx, AV_LOG_INFO, "Read %i bits in overflow\n", -count);
          }
      } else { // VC1/WVC1/WVP2
@@ -226,11 +229,14 @@ index 38ea35384e82..2febacc6be32 100644
          if (!seq_initialized || !ep_initialized) {
              av_log(avctx, AV_LOG_ERROR, "Incomplete extradata\n");
              return AVERROR_INVALIDDATA;
+-- 
+2.47.3
 
-From 1c554e96cffe5bd636da5fa7dcb2432e3201b1a5 Mon Sep 17 00:00:00 2001
+
+From 896717725a4d08bd07937a6854f6ad5b87ecc9fd Mon Sep 17 00:00:00 2001
 From: Vincent Herbst <superuser404@tuta.com>
 Date: Mon, 21 Sep 2026 20:26:56 +0200
-Subject: [PATCH 3/4] avcodec/vc1_parser: seed the parse context from extradata
+Subject: [PATCH 3/3] avcodec/vc1_parser: seed the parse context from extradata
 
 libavformat closes and reopens the parser on every reposition
 (ff_read_frame_flush()), so each seek hands vc1_parse() a zeroed
@@ -265,7 +271,7 @@ reads are byte identical either way.
  1 file changed, 33 insertions(+)
 
 diff --git a/libavcodec/vc1_parser.c b/libavcodec/vc1_parser.c
-index fa7e8120fd5a..224ff3ee587a 100644
+index fa7e812..224ff3e 100644
 --- a/libavcodec/vc1_parser.c
 +++ b/libavcodec/vc1_parser.c
 @@ -54,6 +54,7 @@ typedef struct VC1ParseContext {
@@ -329,31 +335,6 @@ index fa7e8120fd5a..224ff3ee587a 100644
      vpc->bytes_to_skip = 0;
      vpc->unesc_index = 0;
      vpc->search_state = NO_MATCH;
+-- 
+2.47.3
 
-From d5d691d29403b4db0c43aabc1c16bd70164393c4 Mon Sep 17 00:00:00 2001
-From: Michael Niedermayer <michael@niedermayer.cc>
-Date: Fri, 25 Sep 2026 04:16:19 +0200
-Subject: [PATCH 4/4] avcodec/mpeg12dec: reject a picture in the extradata
-
-Fixes: heap-buffer-overflow (write)
-Fixes: K5p3oItPlfin
-Fixes: ANT-2026-JWL71YJC-poc.avi
-Found-by: Claude and Ada Logics
-(cherry picked from commit f1a000d41f3b5de2c305b5abb6e2718d070fedcc)
----
- libavcodec/mpeg12dec.c | 2 ++
- 1 file changed, 2 insertions(+)
-
-diff --git a/libavcodec/mpeg12dec.c b/libavcodec/mpeg12dec.c
-index ac9eb64a5948..316d264d427b 100644
---- a/libavcodec/mpeg12dec.c
-+++ b/libavcodec/mpeg12dec.c
-@@ -2295,6 +2295,8 @@ static int decode_chunks(AVCodecContext *avctx, AVFrame *picture,
-                 av_log(avctx, AV_LOG_WARNING, "ignoring picture start code in AVmp extradata\n");
-                 break;
-             }
-+            if (buf == avctx->extradata)
-+                return AVERROR_INVALIDDATA;
- 
-             if (s2->width <= 0 || s2->height <= 0) {
-                 av_log(avctx, AV_LOG_ERROR, "Invalid frame dimensions %dx%d.\n",
