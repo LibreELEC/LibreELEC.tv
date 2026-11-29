@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Date: Sun, 29 Nov 2026 22:54:50 +0900
+Subject: [PATCH] media: s5p-mfc: do not fail V4L2_DEC_CMD_STOP when not
+ streaming
+
+The stateful decoder interface says that VIDIOC_DECODER_CMD with
+V4L2_DEC_CMD_STOP does not fail if a queue is not streaming; it only
+does not start the drain sequence. The driver returns -EINVAL when the
+OUTPUT queue is not streaming, so v4l2-compliance reports:
+
+  fail: v4l2-test-codecs.cpp(165): ret
+  test VIDIOC_(TRY_)DECODER_CMD: FAIL
+
+Return 0 in that case, without starting the drain sequence.
+---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 197f756..910a2cf 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -885,7 +885,7 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 			return -EINVAL;
+ 
+ 		if (!vb2_is_streaming(&ctx->vq_src))
+-			return -EINVAL;
++			return 0;
+ 
+ 		spin_lock_irqsave(&dev->irqlock, flags);
+ 		if (list_empty(&ctx->src_queue)) {
