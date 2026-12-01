@@ -63,7 +63,7 @@ jobs:
             -Ddri3=true \
             -Dglamor=true
           meson compile -C build
-          meson install -C build
+          DESTDIR="$PWD/build/_install" meson install -C build
 
       - name: Package as rootfs tarball
         run: |

@@ -41,8 +41,8 @@ jobs:
 
       - name: Build nvidia.ko
         run: |
-          # Copy shared headers into kernel dir so make module can find them
-          cp extracted/*.h extracted/kernel/ 2>/dev/null || true
+          # Older NVIDIA drivers keep shared headers outside the kernel source directory.
+          find extracted -type f -name '*.h' -exec cp -t extracted/kernel {} +
           cd extracted/kernel
           make module KDIR=/lib/modules/$(uname -r)/build IGNORE_CC_MISMATCH=1
           cd ..

@@ -71,7 +71,7 @@ jobs:
               echo "SHA mismatch for ${ver}: got $actual, want ${SHA[$ver]}"
               exit 1
             fi
-            rm -rf "extract_${ver}" && mkdir -p "extract_${ver}"
+            rm -rf "extract_${ver}"
             sh "driver_${ver}.run" --extract-only --target "extract_${ver}"
             count=$(ls extract_${ver}/lib*.so.* extract_${ver}/*.so.* 2>/dev/null | wc -l)
             if [ "$count" -lt "${EXPECT[$ver]}" ]; then
@@ -83,8 +83,7 @@ jobs:
 
       - name: Build LibreELEC with xlibre + legacy NVIDIA
         run: |
-          cd ./build
-          ./buildlibreelec.sh -p Generic -a x86_64 -j $(nproc)
+          PROJECT=Generic ARCH=x86_64 make image
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
