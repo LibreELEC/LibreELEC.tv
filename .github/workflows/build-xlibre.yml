@@ -46,14 +46,12 @@ jobs:
             --libdir=lib \
             -Dlegacy_nvidia_padding=true \
             -Dlegacy_nvidia_340x=true \
-            -Dmodesetting=true \
             -Dnamespace=true \
             -Dagp=true \
             -Dsuid_wrapper=true \
-            -Dxf86_input_inputtest \
-            -Dxf86_input_null \
+            -Dxf86-input-inputtest=true \
+            -Dxf86-input-null=true \
             -Dxorg=true \
-            -Dxwayland=false \
             -Dxnest=false \
             -Dxvfb=false \
             -Dudev=true \
