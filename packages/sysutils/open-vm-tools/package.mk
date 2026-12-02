@@ -4,12 +4,12 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="open-vm-tools"
-PKG_VERSION="13.1.0"
-PKG_SHA256="67a23d505aca77127b081445f758e269b1009e8824cf7f6f2d6efafb0b14d0fd"
+PKG_VERSION="13.1.10"
+PKG_SHA256="cfde6c8105fd533ed464480d3f7a53016989ae74aa5ee45ed36d626bd5b26e35"
 PKG_ARCH="x86_64"
 PKG_LICENSE="GPL-2.0-only AND LGPL-2.1-only AND MIT"
 PKG_SITE="https://github.com/vmware/open-vm-tools"
-PKG_URL="https://github.com/vmware/open-vm-tools/releases/download/stable-${PKG_VERSION}/${PKG_NAME}-${PKG_VERSION}-25218885.tar.gz"
+PKG_URL="https://github.com/vmware/open-vm-tools/releases/download/stable-${PKG_VERSION}/${PKG_NAME}-${PKG_VERSION}-25901045.tar.gz"
 PKG_DEPENDS_TARGET="toolchain fuse3 glib libdnet libtirpc"
 PKG_LONGDESC="open-vm-tools: open source implementation of VMware Tools"
 PKG_TOOLCHAIN="autotools"
