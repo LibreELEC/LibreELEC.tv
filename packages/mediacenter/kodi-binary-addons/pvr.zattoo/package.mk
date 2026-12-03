@@ -2,9 +2,9 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.zattoo"
-PKG_VERSION="22.2.3-Piers"
-PKG_SHA256="0fb9f133124efa1e19b38fb7748e371295ed2d74c38b1b0ba907321a927a0a60"
-PKG_REV="2"
+PKG_VERSION="22.2.4-Piers"
+PKG_SHA256="2e1b76d7c052db5036b1cc22628c9858a99adf89df2610ece8378ce0ad2b7cf9"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/rbuehlma/pvr.zattoo"
