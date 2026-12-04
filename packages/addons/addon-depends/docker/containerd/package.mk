@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="containerd"
-PKG_VERSION="2.4.2"
-PKG_SHA256="02cbbecd0ef78a521d124afa791b843ba5458ef206e1f7f017999ff45c80c0b4"
+PKG_VERSION="2.4.3"
+PKG_SHA256="8358a8a09b482f86dd16398503ec76841bb8ea9bc6facc3322d83a55fbd6dac4"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="https://containerd.io"
 PKG_URL="https://github.com/containerd/containerd/archive/v${PKG_VERSION}.tar.gz"
@@ -12,7 +12,7 @@ PKG_LONGDESC="A daemon to control runC, built for performance and density."
 PKG_TOOLCHAIN="manual"
 
 # Git commit of the matching release https://github.com/containerd/containerd/releases
-export PKG_GIT_COMMIT="b7a25261e029d68978bbf290df0a62fc819b3c51"
+export PKG_GIT_COMMIT="4c315d1b6e22360ebab31214e9e4302f503988df"
 
 pre_make_target() {
 

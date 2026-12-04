@@ -2,8 +2,8 @@
 # Copyright (C) 2026-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="tailscale"
-PKG_VERSION="1.104.7"
-PKG_REV="0"
+PKG_VERSION="1.106.3"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://tailscale.com"
@@ -20,15 +20,15 @@ PKG_ADDON_TYPE="xbmc.service"
 
 case "${ARCH}" in
   "x86_64")
-    PKG_SHA256="e56693ff74a64f2591b7e819c280635a100aae1ddfb0ef058fcd052b7cd8d16c"
+    PKG_SHA256="ac5448a454988d2463aca4676ba90a930d4c810169c1fd691c20c046692435e2"
     TAILSCALE_ARCH="amd64"
     ;;
   "arm")
-    PKG_SHA256="1c753fef45d497491081db37552b7a2a42c7932292743bf6936cb1a42b6bceb0"
+    PKG_SHA256="43d086c1fd2d461bc6eae515e2adb5de0e3bc1d4d5d6a5b8cdc3b126e1aa158c"
     TAILSCALE_ARCH="arm"
     ;;
   "aarch64")
-    PKG_SHA256="d6bed2720310b328b861f943d7b4016c5358a9bad60575eb51e8143b79068484"
+    PKG_SHA256="d02e91069fcb8cb6031cfc00d406db240905adc2f89d5937bd6a5d402ef4f2cb"
     TAILSCALE_ARCH="arm64"
     ;;
 esac
