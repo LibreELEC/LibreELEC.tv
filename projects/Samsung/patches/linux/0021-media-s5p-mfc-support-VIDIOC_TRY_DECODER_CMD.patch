@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Date: Sun, 29 Nov 2026 22:45:20 +0900
+Subject: [PATCH] media: s5p-mfc: support VIDIOC_TRY_DECODER_CMD
+
+The stateful decoder interface lets clients check a decoder command
+with VIDIOC_TRY_DECODER_CMD, but the driver only implements
+VIDIOC_DECODER_CMD, so v4l2-compliance reports:
+
+  fail: v4l2-test-codecs.cpp(119): ret == ENOTTY
+  test VIDIOC_(TRY_)DECODER_CMD: FAIL
+
+Add a try_decoder_cmd handler that accepts V4L2_DEC_CMD_STOP and
+V4L2_DEC_CMD_START and clears the fields the driver does not support,
+like v4l2_m2m_ioctl_try_decoder_cmd() does for mem2mem drivers. The
+driver does not use the mem2mem framework, so that helper cannot be
+used directly.
+---
+ .../platform/samsung/s5p-mfc/s5p_mfc_dec.c    | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 4ef1e75..8eb686b 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -853,6 +853,24 @@ static int vidioc_g_selection(struct file *file, void *priv,
+ 	return 0;
+ }
+ 
++static int vidioc_try_decoder_cmd(struct file *file, void *priv,
++				  struct v4l2_decoder_cmd *cmd)
++{
++	switch (cmd->cmd) {
++	case V4L2_DEC_CMD_STOP:
++		cmd->stop.pts = 0;
++		break;
++	case V4L2_DEC_CMD_START:
++		cmd->start.speed = 0;
++		cmd->start.format = V4L2_DEC_START_FMT_NONE;
++		break;
++	default:
++		return -EINVAL;
++	}
++	cmd->flags = 0;
++	return 0;
++}
++
+ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 			      struct v4l2_decoder_cmd *cmd)
+ {
+@@ -946,6 +964,7 @@ static const struct v4l2_ioctl_ops s5p_mfc_dec_ioctl_ops = {
+ 	.vidioc_streamon = vidioc_streamon,
+ 	.vidioc_streamoff = vidioc_streamoff,
+ 	.vidioc_g_selection = vidioc_g_selection,
++	.vidioc_try_decoder_cmd = vidioc_try_decoder_cmd,
+ 	.vidioc_decoder_cmd = vidioc_decoder_cmd,
+ 	.vidioc_subscribe_event = vidioc_subscribe_event,
+ 	.vidioc_unsubscribe_event = v4l2_event_unsubscribe,
