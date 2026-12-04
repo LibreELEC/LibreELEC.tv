@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="llvm"
-PKG_VERSION="23.1.6"
-PKG_SHA256="d3b86ab29cfb4445a6652e5c2642ccc75e04e38084dde3701d323320f35a31da"
+PKG_VERSION="23.1.7"
+PKG_SHA256="dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c"
 PKG_LICENSE="Apache-2.0 WITH LLVM-exception"
 PKG_SITE="http://llvm.org/"
 PKG_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-${PKG_VERSION}/llvm-project-${PKG_VERSION/-/}.src.tar.xz"

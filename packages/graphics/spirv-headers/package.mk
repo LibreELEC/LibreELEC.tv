@@ -8,8 +8,8 @@ PKG_NAME="spirv-headers"
 # When updating glslang pkg_version please update to the known_good spirv-headers pkg_version.
 # When updating spirv-llvm-translator pkg_version validate the minimum githash from
 # https://github.com/KhronosGroup/SPIRV-LLVM-Translator/blob/main/spirv-headers-tag.conf
-PKG_VERSION="cb42dec3830d3ac67fa449ecdc0c0f73d5e74498"
-PKG_SHA256="117010e525fe36b1ce006e0e58a6e0a3b415aabc9179d912b92737f41f3f994f"
+PKG_VERSION="fb1379425b16e58dcbdda7be0f8604a7f5cdce78"
+PKG_SHA256="392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/KhronosGroup/SPIRV-headers"
 PKG_URL="https://github.com/KhronosGroup/SPIRV-headers/archive/${PKG_VERSION}.tar.gz"
