@@ -114,7 +114,7 @@ index 582d33a95049..083cfe5391e2 100644
 +	.atomic_duplicate_state	= sun4i_crtc_duplicate_state,
  	.destroy		= drm_crtc_cleanup,
  	.page_flip		= drm_atomic_helper_page_flip,
--	.reset			= drm_atomic_helper_crtc_reset,
+-	.atomic_create_state = drm_atomic_helper_crtc_create_state,
 +	.reset			= sun4i_crtc_reset,
  	.set_config		= drm_atomic_helper_set_config,
  	.enable_vblank		= sun4i_crtc_enable_vblank,
