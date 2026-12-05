@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 04bb10329fe3a581f26d84d33ed4a3c0e2c26584 Mon Sep 17 00:00:00 2001
 From: Shigeaki Asai <y-asai.0816@docomonet.jp>
-Date: Wed, 25 Nov 2026 16:00:00 +0900
-Subject: [PATCH] media: s5p-mfc: clear the EOS flag when a buffer is queued
+Date: Mon, 30 Nov 2026 22:02:32 +0900
+Subject: [PATCH] FROMGIT: media: s5p-mfc: clear the EOS flag when a buffer is queued
 
 V4L2_DEC_CMD_STOP marks the last queued source buffer with
 MFC_BUF_FLAG_EOS. The flag is kept in the per-index buffer state and is
@@ -16,10 +16,28 @@ MFC_BUF_FLAG_EOS when all frames are extracted.
 Clear MFC_BUF_FLAG_EOS together with MFC_BUF_FLAG_USED when a buffer is
 queued.
 
+Tested on an ODROID-XU4 (Exynos5422) with Kodi/FFmpeg on a 7.3.4
+kernel (LibreELEC).
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+
+Fixes: a34026e75bd1 ("[media] s5p-mfc: Add support for EOS command and EOS event in video decoder")
+Fixes: 4d0b0ed63660 ("[media] s5p-mfc: use MFC_BUF_FLAG_EOS to identify last buffers in decoder capture queue")
+Cc: stable@vger.kernel.org
+Signed-off-by: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Signed-off-by: Hans Verkuil <hverkuil+cisco@kernel.org>
+(cherry picked from commit 04bb10329fe3a581f26d84d33ed4a3c0e2c26584
+ https://git.linuxtv.org/media.git next)
 ---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index afd28beabfde..1b6ea99bd415 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-@@ -1137,14 +1137,14 @@
+@@ -1137,14 +1137,14 @@ static void s5p_mfc_buf_queue(struct vb2_buffer *vb)
  
  	if (vq->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
  		mfc_buf = &ctx->src_bufs[vb->index];
@@ -36,3 +54,6 @@ queued.
  		/* Mark destination as available for use by MFC */
  		spin_lock_irqsave(&dev->irqlock, flags);
  		set_bit(vb->index, &ctx->dec_dst_flag);
+-- 
+2.43.0
+
