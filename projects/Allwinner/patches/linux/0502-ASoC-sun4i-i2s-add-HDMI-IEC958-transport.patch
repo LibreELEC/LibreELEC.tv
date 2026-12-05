@@ -224,7 +224,7 @@ index 716fa4d872ff..c50b3aa1cb8f 100644
  			   SUN50I_H6_I2S_TX_CHAN_SEL_OFFSET_MASK,
  			   SUN50I_H6_I2S_TX_CHAN_SEL_OFFSET(offset));
  	regmap_update_bits(i2s->regmap, SUN50I_H6_I2S_RX_CHAN_SEL_REG,
-@@ -1101,14 +1182,47 @@ static int sun4i_i2s_dai_startup(struct snd_pcm_substream *sub, struct snd_soc_d
+@@ -1101,25 +1182,58 @@ static int sun4i_i2s_dai_startup(struct snd_pcm_substream *sub, struct snd_soc_d
  {
  	struct sun4i_i2s *i2s = snd_soc_dai_get_drvdata(dai);
  	struct snd_pcm_runtime *runtime = sub->runtime;
@@ -266,6 +266,17 @@ index 716fa4d872ff..c50b3aa1cb8f 100644
 +
 +	return 0;
  }
+ 
+ static const u64 sun4i_i2s_selectable_format =
+ 	SND_SOC_POSSIBLE_DAIFMT_I2S	|
+ 	SND_SOC_POSSIBLE_DAIFMT_RIGHT_J	|
+ 	SND_SOC_POSSIBLE_DAIFMT_LEFT_J	|
+ 	SND_SOC_POSSIBLE_DAIFMT_DSP_A	|
+ 	SND_SOC_POSSIBLE_DAIFMT_DSP_B	|
+ 	SND_SOC_POSSIBLE_DAIFMT_NB_NF	|
+ 	SND_SOC_POSSIBLE_DAIFMT_NB_IF	|
+ 	SND_SOC_POSSIBLE_DAIFMT_IB_NF	|
+ 	SND_SOC_POSSIBLE_DAIFMT_IB_IF;
  
  static const struct snd_soc_dai_ops sun4i_i2s_dai_ops = {
  	.probe		= sun4i_i2s_dai_probe,

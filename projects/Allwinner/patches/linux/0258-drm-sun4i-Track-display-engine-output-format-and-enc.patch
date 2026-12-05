@@ -19,15 +19,15 @@ them during commit. Both default to RGB888/BT.709 for now.
 
 Signed-off-by: Jernej Skrabec <jernej.skrabec@gmail.com>
 ---
- drivers/gpu/drm/sun4i/sun4i_crtc.c    | 61 +++++++++++++++++++++++++--
+ drivers/gpu/drm/sun4i/sun4i_crtc.c    | 58 +++++++++++++++++++++++++--
  drivers/gpu/drm/sun4i/sun4i_crtc.h    | 19 +++++++++
  drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c |  5 +++
  drivers/gpu/drm/sun4i/sun8i_mixer.c   |  6 +++
- drivers/gpu/drm/sun4i/sunxi_engine.h  |  7 +++
- 5 files changed, 95 insertions(+), 3 deletions(-)
+ drivers/gpu/drm/sun4i/sunxi_engine.h  |  7 ++++
+ 5 files changed, 92 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_crtc.c
-index 582d33a95049..083cfe5391e2 100644
+index f02436d0ffbd..a711e575c824 100644
 --- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
 +++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
 @@ -13,6 +13,8 @@
@@ -60,7 +60,7 @@ index 582d33a95049..083cfe5391e2 100644
  	sun4i_tcon_mode_set(scrtc->tcon, encoder, mode);
  	sunxi_engine_mode_set(scrtc->engine, mode);
  }
-@@ -215,12 +227,55 @@ static void sun4i_crtc_disable_vblank(struct drm_crtc *crtc)
+@@ -215,12 +227,52 @@ static void sun4i_crtc_disable_vblank(struct drm_crtc *crtc)
  	sun4i_tcon_enable_vblank(scrtc->tcon, false);
  }
  
@@ -71,22 +71,19 @@ index 582d33a95049..083cfe5391e2 100644
 +	kfree(drm_crtc_state_to_sun4i_crtc_state(state));
 +}
 +
-+static void sun4i_crtc_reset(struct drm_crtc *crtc)
++static struct drm_crtc_state *sun4i_crtc_create_state(struct drm_crtc *crtc)
 +{
 +	struct sun4i_crtc_state *state;
 +
-+	if (crtc->state) {
-+		sun4i_crtc_destroy_state(crtc, crtc->state);
-+		crtc->state = NULL;
-+	}
-+
 +	state = kzalloc_obj(*state);
 +	if (!state)
-+		return;
++		return ERR_PTR(-ENOMEM);
 +
++	__drm_atomic_helper_crtc_state_init(&state->base, crtc);
 +	state->format = MEDIA_BUS_FMT_RGB888_1X24;
 +	state->encoding = DRM_COLOR_YCBCR_BT709;
-+	__drm_atomic_helper_crtc_reset(crtc, &state->base);
++
++	return &state->base;
 +}
 +
 +static struct drm_crtc_state *
@@ -114,8 +111,8 @@ index 582d33a95049..083cfe5391e2 100644
 +	.atomic_duplicate_state	= sun4i_crtc_duplicate_state,
  	.destroy		= drm_crtc_cleanup,
  	.page_flip		= drm_atomic_helper_page_flip,
--	.reset			= drm_atomic_helper_crtc_reset,
-+	.reset			= sun4i_crtc_reset,
+-	.atomic_create_state = drm_atomic_helper_crtc_create_state,
++	.atomic_create_state	= sun4i_crtc_create_state,
  	.set_config		= drm_atomic_helper_set_config,
  	.enable_vblank		= sun4i_crtc_enable_vblank,
  	.disable_vblank		= sun4i_crtc_disable_vblank,
@@ -155,7 +152,7 @@ index 561c133f3785..b9b27f06d6d9 100644
  				   struct sunxi_engine *engine,
  				   struct sun4i_tcon *tcon);
 diff --git a/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c b/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c
-index c3f0b8200e6d..a0dc02ef9dc5 100644
+index e24611744015..6ad87591efea 100644
 --- a/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c
 +++ b/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c
 @@ -20,6 +20,7 @@
@@ -185,19 +182,19 @@ index c3f0b8200e6d..a0dc02ef9dc5 100644
  }
  
 diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.c b/drivers/gpu/drm/sun4i/sun8i_mixer.c
-index 26384587fedc..df65659fda1f 100644
+index b95839b224c9..da0d194c4242 100644
 --- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
 +++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
-@@ -27,6 +27,8 @@
+@@ -26,6 +26,8 @@
+ #include <drm/drm_print.h>
  #include <drm/drm_probe_helper.h>
- #include <drm/drm_vblank.h>
  
 +#include <uapi/linux/media-bus-format.h>
 +
  #include "sun4i_drv.h"
  #include "sun50i_planes.h"
  #include "sun8i_csc.h"
-@@ -522,6 +524,7 @@ static const struct sunxi_engine_ops sun50i_de3_engine_ops = {
+@@ -514,6 +516,7 @@ static const struct sunxi_engine_ops sun50i_de3_engine_ops = {
  	.commit		  = sun8i_mixer_commit,
  	.layers_init	  = sun8i_layers_init,
  	.mode_set	  = sun8i_mixer_mode_set,
@@ -205,7 +202,7 @@ index 26384587fedc..df65659fda1f 100644
  };
  
  static int sun8i_mixer_of_get_id(struct device_node *node)
-@@ -648,6 +651,9 @@ static int sun8i_mixer_bind(struct device *dev, struct device *master,
+@@ -640,6 +643,9 @@ static int sun8i_mixer_bind(struct device *dev, struct device *master,
  		return -ENOMEM;
  	dev_set_drvdata(dev, mixer);
  	mixer->engine.node = dev->of_node;

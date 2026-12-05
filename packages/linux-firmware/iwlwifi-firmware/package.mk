@@ -3,8 +3,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="iwlwifi-firmware"
-PKG_VERSION="70befd2dc08263a7ff5d11432db6900807771d30"
-PKG_SHA256="c1e452bc6c2f4d69d4684de9d0a83ca6523cf64c3fc2fe0818646b9ffdfc9241"
+PKG_VERSION="b9cef4c7ac0ce6f004a787ddbfc0c68b88b84c11"
+PKG_SHA256="3161b9446c0e29b7718e649bbc822364b0b1261ff47f3561f12b4e524462715c"
 PKG_LICENSE="LicenseRef-Free-to-use"
 PKG_SITE="https://github.com/LibreELEC/iwlwifi-firmware"
 PKG_URL="https://github.com/LibreELEC/iwlwifi-firmware/archive/${PKG_VERSION}.tar.gz"
