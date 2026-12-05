@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 25a8eed37177516b632e3ea1578a682f62b0e3c9 Mon Sep 17 00:00:00 2001
 From: Shigeaki Asai <y-asai.0816@docomonet.jp>
-Date: Sun, 29 Nov 2026 22:54:50 +0900
-Subject: [PATCH] media: s5p-mfc: do not fail V4L2_DEC_CMD_STOP when not
+Date: Mon, 30 Nov 2026 22:02:38 +0900
+Subject: [PATCH] FROMGIT: media: s5p-mfc: do not fail V4L2_DEC_CMD_STOP when not
  streaming
 
 The stateful decoder interface says that VIDIOC_DECODER_CMD with
@@ -13,12 +13,25 @@ OUTPUT queue is not streaming, so v4l2-compliance reports:
   test VIDIOC_(TRY_)DECODER_CMD: FAIL
 
 Return 0 in that case, without starting the drain sequence.
+
+Tested on an ODROID-XU4 (Exynos5422) with Kodi/FFmpeg and
+v4l2-compliance 1.32.0 on a 7.3.4 kernel (LibreELEC).
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+
+Fixes: a34026e75bd1 ("[media] s5p-mfc: Add support for EOS command and EOS event in video decoder")
+Cc: stable@vger.kernel.org
+Signed-off-by: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Signed-off-by: Hans Verkuil <hverkuil+cisco@kernel.org>
+(cherry picked from commit 25a8eed37177516b632e3ea1578a682f62b0e3c9
+ https://git.linuxtv.org/media.git next)
 ---
  drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-index 197f756..910a2cf 100644
+index 6b52617254d9..211301d902c3 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 @@ -885,7 +885,7 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
@@ -30,3 +43,6 @@ index 197f756..910a2cf 100644
  
  		spin_lock_irqsave(&dev->irqlock, flags);
  		if (list_empty(&ctx->src_queue)) {
+-- 
+2.43.0
+

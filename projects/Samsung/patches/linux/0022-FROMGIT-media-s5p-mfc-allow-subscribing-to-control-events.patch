@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From f9b682477be28b77bd01ae21b553988978a4fb0c Mon Sep 17 00:00:00 2001
 From: Shigeaki Asai <y-asai.0816@docomonet.jp>
-Date: Sun, 29 Nov 2026 22:45:20 +0900
-Subject: [PATCH] media: s5p-mfc: allow subscribing to control events
+Date: Mon, 30 Nov 2026 22:02:37 +0900
+Subject: [PATCH] FROMGIT: media: s5p-mfc: allow subscribing to control events
 
 The decoder has controls, but vidioc_subscribe_event() only accepts
 V4L2_EVENT_EOS and V4L2_EVENT_SOURCE_CHANGE, so subscribing to control
@@ -25,16 +25,27 @@ subscribing to a control event uses the freed handler:
    v4l2_ctrl_find [videodev] from v4l2_ctrl_del_event+0x1c/0x78 [videodev]
    ...
    v4l2_fh_exit [videodev] from s5p_mfc_release+0xfc/0x25c [s5p_mfc]
+
+Tested on an ODROID-XU4 (Exynos5422) with Kodi/FFmpeg and
+v4l2-compliance 1.32.0 on a 7.3.4 kernel (LibreELEC).
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+
+Signed-off-by: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Signed-off-by: Hans Verkuil <hverkuil+cisco@kernel.org>
+(cherry picked from commit f9b682477be28b77bd01ae21b553988978a4fb0c
+ https://git.linuxtv.org/media.git next)
 ---
  drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c     | 2 +-
  drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 2 ++
  2 files changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
-index c8122ff..059d76e 100644
+index ea0fbf970340..0450c762e5ac 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
-@@ -1023,11 +1023,11 @@ static int s5p_mfc_release(struct file *file)
+@@ -1018,11 +1018,11 @@ static int s5p_mfc_release(struct file *file)
  	}
  	if (dev)
  		dev->ctx[ctx->num] = NULL;
@@ -48,7 +59,7 @@ index c8122ff..059d76e 100644
  	mfc_debug_leave();
  	if (dev)
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-index 8005c1a..197f756 100644
+index 99df8f5e36c8..6b52617254d9 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 @@ -939,6 +939,8 @@ static int vidioc_subscribe_event(struct v4l2_fh *fh,
@@ -60,3 +71,6 @@ index 8005c1a..197f756 100644
  	default:
  		return -EINVAL;
  	}
+-- 
+2.43.0
+

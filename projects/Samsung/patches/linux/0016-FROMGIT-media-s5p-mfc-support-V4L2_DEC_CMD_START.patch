@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 4163dbc9f26212ad0760ff81deec9a05926d9668 Mon Sep 17 00:00:00 2001
 From: Shigeaki Asai <y-asai.0816@docomonet.jp>
-Date: Thu, 26 Nov 2026 18:21:01 +0900
-Subject: [PATCH] media: s5p-mfc: support V4L2_DEC_CMD_START
+Date: Mon, 30 Nov 2026 22:02:33 +0900
+Subject: [PATCH] FROMGIT: media: s5p-mfc: support V4L2_DEC_CMD_START
 
 The stateful decoder interface requires V4L2_DEC_CMD_START to resume
 decoding after a drain, but the driver only implements
@@ -11,15 +11,26 @@ FFmpeg issue START after a seek, so the capture queue stays in the
 
 Implement START the same way as restarting the capture queue: put the
 instance back into the running state, clear the last buffer state of
-the capture queue and schedule the context if it is ready.
-If the CAPTURE queue is not streaming, return 0 without doing anything,
-as the specification says that the command does not fail in that case.
+the capture queue and schedule the context if it is ready. If the
+CAPTURE queue is not streaming, return 0 without doing anything, as
+the specification says that the command does not fail in that case.
+
+Tested on an ODROID-XU4 (Exynos5422) with Kodi/FFmpeg on a 7.3.4
+kernel (LibreELEC).
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+
+Signed-off-by: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Signed-off-by: Hans Verkuil <hverkuil+cisco@kernel.org>
+(cherry picked from commit 4163dbc9f26212ad0760ff81deec9a05926d9668
+ https://git.linuxtv.org/media.git next)
 ---
  .../platform/samsung/s5p-mfc/s5p_mfc_dec.c    | 19 +++++++++++++++++++
  1 file changed, 19 insertions(+)
 
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-index abc6ebe..bed3f81 100644
+index 1b6ea99bd415..b46ccc0d9f3d 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 @@ -888,6 +888,25 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
@@ -48,3 +59,6 @@ index abc6ebe..bed3f81 100644
  	default:
  		return -EINVAL;
  	}
+-- 
+2.43.0
+

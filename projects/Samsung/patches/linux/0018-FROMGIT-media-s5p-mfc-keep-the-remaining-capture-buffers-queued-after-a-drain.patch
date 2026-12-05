@@ -1,7 +1,7 @@
-From 54a5da75b64d148fe92520693b1543247d1d3426 Mon Sep 17 00:00:00 2001
+From 360180e85929a1b1c4ea281243d8cad243b4d5de Mon Sep 17 00:00:00 2001
 From: Shigeaki Asai <y-asai.0816@docomonet.jp>
-Date: Fri, 27 Nov 2026 11:10:27 +0900
-Subject: [PATCH] media: s5p-mfc: keep the remaining capture buffers queued
+Date: Mon, 30 Nov 2026 22:02:35 +0900
+Subject: [PATCH] FROMGIT: media: s5p-mfc: keep the remaining capture buffers queued
  after a drain
 
 When all frames have been extracted at the end of a drain, the driver
@@ -15,15 +15,28 @@ pb_count buffers are available.
 Return only one buffer at the end of a drain and keep the others queued.
 On a resolution change all buffers are still returned, as they have to
 be reallocated.
+
+Tested on an ODROID-XU4 (Exynos5422) with Kodi/FFmpeg on a 7.3.4
+kernel (LibreELEC).
+
+The problem was investigated and this patch was prepared with the help
+of Claude (AI).
+
+Fixes: 52722ca8c532 ("[media] s5p-mfc: Set last buffer flag")
+Cc: stable@vger.kernel.org
+Signed-off-by: Shigeaki Asai <y-asai.0816@docomonet.jp>
+Signed-off-by: Hans Verkuil <hverkuil+cisco@kernel.org>
+(cherry picked from commit 360180e85929a1b1c4ea281243d8cad243b4d5de
+ https://git.linuxtv.org/media.git next)
 ---
  drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c | 15 ++++++++++++---
  1 file changed, 12 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
-index 03ef65c..5ff8014 100644
+index 03e7eac8d1f7..ea0fbf970340 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
-@@ -222,7 +222,8 @@ unlock:
+@@ -222,7 +222,8 @@ static void s5p_mfc_watchdog_worker(struct work_struct *work)
  		mutex_unlock(&dev->mfc_mutex);
  }
  
