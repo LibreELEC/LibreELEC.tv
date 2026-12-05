@@ -21,11 +21,11 @@ Co-developed-by: Laurentiu Palcu <laurentiu.palcu@oss.nxp.com>
 Signed-off-by: Laurentiu Palcu <laurentiu.palcu@oss.nxp.com>
 ---
  drivers/gpu/drm/bridge/cadence/Kconfig        |   1 +
- .../drm/bridge/cadence/cdns-mhdp8546-core.c   | 504 +++---------------
+ .../drm/bridge/cadence/cdns-mhdp8546-core.c   | 502 +++---------------
  .../drm/bridge/cadence/cdns-mhdp8546-core.h   |  49 +-
  .../drm/bridge/cadence/cdns-mhdp8546-hdcp.c   | 212 +-------
  .../drm/bridge/cadence/cdns-mhdp8546-hdcp.h   |  18 +-
- 5 files changed, 116 insertions(+), 668 deletions(-)
+ 5 files changed, 115 insertions(+), 667 deletions(-)
 
 diff --git a/drivers/gpu/drm/bridge/cadence/Kconfig b/drivers/gpu/drm/bridge/cadence/Kconfig
 index f1d8a8a151d8..2ff261e18bf1 100644
@@ -40,7 +40,7 @@ index f1d8a8a151d8..2ff261e18bf1 100644
  	help
  	  Support Cadence DPI to DP bridge. This is an internal
 diff --git a/drivers/gpu/drm/bridge/cadence/cdns-mhdp8546-core.c b/drivers/gpu/drm/bridge/cadence/cdns-mhdp8546-core.c
-index 36c07b71fe04..76272a7a1d8a 100644
+index f47717bd1079..5caa9f522696 100644
 --- a/drivers/gpu/drm/bridge/cadence/cdns-mhdp8546-core.c
 +++ b/drivers/gpu/drm/bridge/cadence/cdns-mhdp8546-core.c
 @@ -73,302 +73,18 @@ static void cdns_mhdp_bridge_hpd_disable(struct drm_bridge *bridge)
@@ -821,7 +821,7 @@ index 36c07b71fe04..76272a7a1d8a 100644
  	mhdp->info = of_device_get_match_data(dev);
  
  	pm_runtime_enable(dev);
-@@ -2338,12 +2005,12 @@ static int cdns_mhdp_probe(struct platform_device *pdev)
+@@ -2338,8 +2005,8 @@ static int cdns_mhdp_probe(struct platform_device *pdev)
  
  	writel(~0, mhdp->regs + CDNS_APB_INT_MASK);
  
@@ -832,12 +832,7 @@ index 36c07b71fe04..76272a7a1d8a 100644
  					cdns_mhdp_irq_handler, IRQF_ONESHOT,
  					"mhdp8546", mhdp);
  	if (ret) {
--		dev_err(dev, "cannot install IRQ %d\n", irq);
-+		dev_err(dev, "cannot install IRQ %d\n", mhdp->irq);
- 		ret = -EIO;
- 		goto plat_fini;
- 	}
-@@ -2408,6 +2075,10 @@ static void cdns_mhdp_remove(struct platform_device *pdev)
+@@ -2407,6 +2074,10 @@ static void cdns_mhdp_remove(struct platform_device *pdev)
  
  	drm_bridge_remove(&mhdp->bridge);
  
@@ -848,7 +843,7 @@ index 36c07b71fe04..76272a7a1d8a 100644
  	ret = wait_event_timeout(mhdp->fw_load_wq,
  				 mhdp->hw_state == MHDP_HW_READY,
  				 timeout);
-@@ -2433,8 +2104,7 @@ static void cdns_mhdp_remove(struct platform_device *pdev)
+@@ -2432,8 +2103,7 @@ static void cdns_mhdp_remove(struct platform_device *pdev)
  	pm_runtime_put_sync(&pdev->dev);
  	pm_runtime_disable(&pdev->dev);
  

@@ -25,10 +25,10 @@ Signed-off-by: Rudi Heitbaum <rudi@heitbaum.com>
  5 files changed, 27 insertions(+), 9 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/freescale/imx8mq-evk.dts b/arch/arm64/boot/dts/freescale/imx8mq-evk.dts
-index 5ea04703ddd7..237176bb54e3 100644
+index fc0303e44433..8c41f45daff0 100644
 --- a/arch/arm64/boot/dts/freescale/imx8mq-evk.dts
 +++ b/arch/arm64/boot/dts/freescale/imx8mq-evk.dts
-@@ -404,7 +404,9 @@ &pcie0 {
+@@ -410,7 +410,9 @@ &pcie0 {
  	clocks = <&clk IMX8MQ_CLK_PCIE1_ROOT>,
  		 <&pcie0_refclk>,
  		 <&clk IMX8MQ_CLK_PCIE1_PHY>,
@@ -39,7 +39,7 @@ index 5ea04703ddd7..237176bb54e3 100644
  	vph-supply = <&vgen5_reg>;
  	supports-clkreq;
  	status = "okay";
-@@ -432,7 +434,9 @@ &pcie1 {
+@@ -438,7 +440,9 @@ &pcie1 {
  	clocks = <&clk IMX8MQ_CLK_PCIE2_ROOT>,
  		 <&pcie0_refclk>,
  		 <&clk IMX8MQ_CLK_PCIE2_PHY>,
@@ -118,27 +118,27 @@ index 0165f3a25985..761c43db3026 100644
  };
  
 diff --git a/arch/arm64/boot/dts/freescale/imx8mq-zii-ultra.dtsi b/arch/arm64/boot/dts/freescale/imx8mq-zii-ultra.dtsi
-index c7bbba45f368..31db96adb237 100644
+index a272c1bd7548..91b16e7e3cbb 100644
 --- a/arch/arm64/boot/dts/freescale/imx8mq-zii-ultra.dtsi
 +++ b/arch/arm64/boot/dts/freescale/imx8mq-zii-ultra.dtsi
 @@ -551,7 +551,9 @@ &pcie0 {
  	clocks = <&clk IMX8MQ_CLK_PCIE1_ROOT>,
- 	         <&pcie0_refclk>,
- 	         <&clk IMX8MQ_CLK_PCIE1_PHY>,
--	         <&clk IMX8MQ_CLK_PCIE1_AUX>;
-+	         <&clk IMX8MQ_CLK_PCIE1_AUX>,
-+	         <&pcie0_refclk>;
+ 		 <&pcie0_refclk>,
+ 		 <&clk IMX8MQ_CLK_PCIE1_PHY>,
+-		 <&clk IMX8MQ_CLK_PCIE1_AUX>;
++		 <&clk IMX8MQ_CLK_PCIE1_AUX>,
++		 <&pcie0_refclk>;
 +	clock-names = "pcie", "pcie_bus", "pcie_phy", "pcie_aux", "extref";
  	vph-supply = <&vgen5_reg>;
  	status = "okay";
  };
 @@ -563,7 +565,9 @@ &pcie1 {
  	clocks = <&clk IMX8MQ_CLK_PCIE2_ROOT>,
- 	         <&pcie1_refclk>,
- 	         <&clk IMX8MQ_CLK_PCIE2_PHY>,
--	         <&clk IMX8MQ_CLK_PCIE2_AUX>;
-+	         <&clk IMX8MQ_CLK_PCIE2_AUX>,
-+	         <&pcie1_refclk>;
+ 		 <&pcie1_refclk>,
+ 		 <&clk IMX8MQ_CLK_PCIE2_PHY>,
+-		 <&clk IMX8MQ_CLK_PCIE2_AUX>;
++		 <&clk IMX8MQ_CLK_PCIE2_AUX>,
++		 <&pcie1_refclk>;
 +	clock-names = "pcie", "pcie_bus", "pcie_phy", "pcie_aux", "extref";
  	vph-supply = <&vgen5_reg>;
  	status = "okay";
