@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libdnet"
-PKG_VERSION="1.18.2"
-PKG_SHA256="95611c6d2703f1772fc01ce74acf4ebcc4bcd4315cede35b343bb90dc43bfd8f"
+PKG_VERSION="1.18.3"
+PKG_SHA256="b5c730b607ffd304e14bf73b5472e7bc317d55d7c2a5c89e704ee141b4b645c6"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://github.com/ofalk/libdnet"
 PKG_URL="https://github.com/ofalk/libdnet/archive/${PKG_NAME}-${PKG_VERSION}.tar.gz"
