@@ -1,0 +1,16 @@
+function custom_post_script() {
+  # bump the deps scummvm pins first, so they land before the scummvm commit
+  local mk dep pin
+
+  mk=$(curl -m 10 -sfL "https://raw.githubusercontent.com/libretro/scummvm/${fullhash}/backends/platform/libretro/dependencies.mk") ||
+    die "libretro-scummvm: cannot read dependencies.mk at ${fullhash}"
+
+  export run_sub_package=1
+  for dep in deps common; do
+    pin=$(sed -n "s|^DEPS_COMMIT_libretro-${dep} *:= *\([0-9a-f]\{40\}\)$|\1|p" <<<"${mk}")
+    [ -n "${pin}" ] || die "libretro-scummvm: no DEPS_COMMIT_libretro-${dep} at ${fullhash}"
+    [ "${pin}" = "$(get_pkg_version libretro-scummvm-${dep})" ] && continue
+    ${progname} libretro-scummvm-${dep} ${pin}
+  done
+  unset run_sub_package
+}
