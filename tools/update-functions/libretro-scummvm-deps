@@ -1,0 +1,3 @@
+function is_sub_package() {
+  parentpkg="libretro-scummvm"
+}

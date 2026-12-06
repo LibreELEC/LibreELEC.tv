@@ -8,6 +8,7 @@ PKG_LICENSE="GPL-3.0-or-later"
 PKG_SITE="https://github.com/libretro/scummvm"
 PKG_URL="https://github.com/libretro/scummvm/archive/${PKG_VERSION}.tar.gz"
 PKG_DEPENDS_TARGET="toolchain faad2"
+PKG_DEPENDS_UNPACK="libretro-scummvm-deps libretro-scummvm-common"
 PKG_LONGDESC="ScummVM with libretro backend."
 PKG_TOOLCHAIN="make"
 PKG_LR_UPDATE_TAG="yes"
@@ -16,7 +17,19 @@ PKG_LIBNAME="scummvm_libretro.so"
 PKG_LIBPATH="${PKG_LIBNAME}"
 PKG_LIBVAR="SCUMMVM_LIB"
 
-PKG_MAKE_OPTS_TARGET="all"
+PKG_MAKE_OPTS_TARGET="all SUBMODULE_FAILED="
+
+post_unpack() {
+  local dep pkg
+
+  for dep in deps common; do
+    pkg="libretro-scummvm-${dep}"
+    mkdir -p "${PKG_BUILD}/backends/platform/libretro/deps/libretro-${dep}"
+    tar --strip-components=1 \
+      -xf "${SOURCES}/${pkg}/${pkg}-$(get_pkg_version ${pkg}).tar.gz" \
+      -C "${PKG_BUILD}/backends/platform/libretro/deps/libretro-${dep}"
+  done
+}
 
 pre_make_target() {
   MAKEFLAGS+=" GIT_TAG= GIT_HASH=${PKG_VERSION:0:7}"
