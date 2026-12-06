@@ -1,0 +1,30 @@
+function get_sundtek_ver() {
+  local latest
+
+  latest=$(curl -m 10 -sfL "https://sundtek.de/media/latest.phtml")
+  latest=${latest#sundtek_installer_}
+  latest=${latest%.sh}
+  [[ "${latest}" =~ ^[0-9]{6}\.[0-9]{6}$ ]] && echo "${latest}"
+}
+
+function get_pkg_ver() {
+  pkgver=$(get_sundtek_ver)
+  [ -n "${pkgver}" ] || die "sundtek-mediatv: cannot read the latest driver version"
+}
+
+function update_package() {
+  # the netinst tarballs are replaced in place, so hash them as published now
+  echo "Starting update of sundtek-mediatv to ${pkgver}."
+  sed -e "s|^PKG_VERSION=.*|PKG_VERSION=\"${pkgver}\"|" -i "${pkgmk}"
+
+  sha1=$(get_sha "https://sundtek.de/media/netinst/arm64/installer.tar.gz")
+  sha2=$(get_sha "https://sundtek.de/media/netinst/armsysvhf/installer.tar.gz")
+  sha3=$(get_sha "https://sundtek.de/media/netinst/64bit/installer.tar.gz")
+
+  if [ "$(get_sundtek_ver)" != "${pkgver}" ]; then
+    sed -e "s|^PKG_VERSION=.*|PKG_VERSION=\"${prevpkgver}\"|" -i "${pkgmk}"
+    die "sundtek-mediatv: a new driver was published during the update, run it again"
+  fi
+
+  update_multiple_sha ${pkgmk} ${sha1} ${sha2} ${sha3}
+}
