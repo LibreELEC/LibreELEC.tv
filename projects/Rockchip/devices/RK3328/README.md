@@ -40,6 +40,15 @@ Available overlays:
 The base DTB boots with `sdmmc_ext` as the SD card slot and `sdio` as the
 SDIO/WiFi host, which is the common RK3318 box layout.
 
+**WiFi (SSV6051)**
+
+The SSV6051 SDIO driver is built as a module (`CONFIG_SSV6051=m`) and its
+firmware is shipped by the `ssv6051-firmware` package, which installs
+`ssv6051-sw.bin` and `ssv6051-wifi.cfg` into `/lib/firmware`. The driver
+attaches to whichever SDIO controller the chip is wired to: `mmc@ff510000`
+in the base DTB, or `mmc@ff5f0000` when the `rk3328-box-sdio-ext` overlay
+is enabled.
+
 **How to use on an Android device**
 - Flash image to a sd-card
 - Insert sd-card into the device

@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LibreELEC <libreelec@libreelec.tv>
+Date: Sun, 6 Dec 2026 13:00:00 +0000
+Subject: [PATCH] wifi: ssv6051: fix ieee80211_ops.config for kernel 6.16
+
+The Armbian wifi-driver-ssv6051 patch is generated against kernel 6.18,
+where mac80211's ieee80211_ops.config() gained a 'radio_idx' argument
+(added after 6.16). LibreELEC Rockchip is on 6.16.12, whose callback is
+still:
+
+	int (*config)(struct ieee80211_hw *hw, u32 changed);
+
+so drop the extra argument to keep the driver building. Remove this
+patch when the kernel is bumped to >= 6.17.
+
+Signed-off-by: LibreELEC <libreelec@libreelec.tv>
+---
+ drivers/net/wireless/ssv6051/smac/dev.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/ssv6051/smac/dev.c b/drivers/net/wireless/ssv6051/smac/dev.c
+index 42ebfb6..cfa0f86 100644
+--- a/drivers/net/wireless/ssv6051/smac/dev.c
++++ b/drivers/net/wireless/ssv6051/smac/dev.c
+@@ -2418,7 +2418,7 @@ int ssv6xxx_watchdog_controller(struct ssv_hw *sh, u8 flag)
+ 	return ret;
+ }
+ 
+-static int ssv6200_config(struct ieee80211_hw *hw, int radio_idx, u32 changed)
++static int ssv6200_config(struct ieee80211_hw *hw, u32 changed)
+ {
+ 	struct ssv_softc *sc = hw->priv;
+ 	int ret = 0;
+-- 
+2.34.1
+
