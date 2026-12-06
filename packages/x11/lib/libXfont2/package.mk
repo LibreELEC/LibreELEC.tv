@@ -16,7 +16,6 @@ PKG_CONFIGURE_OPTS_TARGET="--disable-ipv6 \
                            --enable-builtins \
                            --disable-pcfformat \
                            --disable-bdfformat \
-                           --disable-snfformat \
                            --enable-fc \
                            --with-gnu-ld \
                            --without-xmlto"
