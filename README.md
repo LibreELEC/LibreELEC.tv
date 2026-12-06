@@ -8,6 +8,22 @@ LibreELEC is a 'Just enough OS' Linux distribution for the award-winning [Kodi](
 - [STANDARDS.md](STANDARDS.md) — coding standards for build scripts and package files
 - [packages/README.md](packages/README.md) — detailed guide to `package.mk` structure and variables
 
+**Download verification**
+
+To view the SHA256 hash of a release image, append `?mirrorlist` to its URL on
+`releases.libreelec.tv` and open the resulting page. The hash is listed under
+**Known hashes**. After downloading the image, verify it with:
+
+```sh
+sha256sum <downloaded-image>
+```
+
+Compare the result with the hash shown on the mirrorlist page. This checks
+that the download matches the file recorded by the release server, but a hash
+on the same compromised server does not authenticate the release. Publishing
+independently signed checksums remains a separate improvement from this
+documentation.
+
 **Issues & Support**
 
 Please ask questions in the [LibreELEC forum: Help & Support](https://forum.libreelec.tv/forum-3.html) or ask a member of project staff in the #libreelec IRC channel on Libera.Chat. Please report bugs via [GitHub Issues](https://github.com/LibreELEC/LibreELEC.tv/issues).
