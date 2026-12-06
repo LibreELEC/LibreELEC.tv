@@ -255,10 +255,19 @@ elif [ "${BOOTLOADER}" = "u-boot" -a -n "${UBOOT_SYSTEM}" ]; then
 
     mkdir -p "${LE_TMP}/extlinux"
 
+    FDTOVERLAYS_LINE=""
+    for overlay in ${OVERLAYS}; do
+      FDTOVERLAYS_LINE="${FDTOVERLAYS_LINE} /overlays/${overlay}.dtbo"
+    done
+    if [ -n "${FDTOVERLAYS_LINE}" ]; then
+      FDTOVERLAYS_LINE="  FDTOVERLAYS${FDTOVERLAYS_LINE}"
+    fi
+
     cat << EOF > "${LE_TMP}/extlinux/extlinux.conf"
 LABEL ${DISTRO}
   LINUX /${KERNEL_NAME}
   FDT /${DTB}
+${FDTOVERLAYS_LINE}
   APPEND boot=UUID=${UUID_SYSTEM} disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
 EOF
 

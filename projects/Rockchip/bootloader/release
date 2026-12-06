@@ -21,3 +21,12 @@ if [ -n "${UBOOT_SYSTEM}" ]; then
 fi
 
 cp -av "${SRCDIR}"/"${DEVICE,,}"*.dtb "${DSTDIR}"
+
+# device tree overlays (applied at boot via extlinux "fdtoverlays")
+if [ -d "${SRCDIR}"/overlays ]; then
+  mkdir -p "${DSTDIR}"/overlays
+  for overlay in "${SRCDIR}"/overlays/*.dtbo; do
+    [ -f "${overlay}" ] || continue
+    cp -av "${overlay}" "${DSTDIR}"/overlays
+  done
+fi

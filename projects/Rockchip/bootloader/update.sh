@@ -27,7 +27,9 @@ fi
       rk3288-miniarm.dtb)
         new_dtb=rk3288-tinker-s.dtb
         ;;
-      rk3328-box.dtb|rk3328-box-trn9.dtb|rk3328-box-z28.dtb|rk3328-rockbox.dtb)
+      # rk3328-box.dtb is shipped by this image now: keep it as is and let
+      # the generic update below refresh it with the current build
+      rk3328-box-trn9.dtb|rk3328-box-z28.dtb|rk3328-rockbox.dtb)
         new_dtb=rk3328-a1.dtb
         ;;
       rk3399-rock-pi-4.dtb)
@@ -55,6 +57,17 @@ fi
       fi
     fi
   done
+
+# update device tree overlays
+  if [ -d ${SYSTEM_ROOT}/usr/share/bootloader/overlays ]; then
+    mkdir -p ${BOOT_ROOT}/overlays
+    for overlay in ${SYSTEM_ROOT}/usr/share/bootloader/overlays/*.dtbo; do
+      [ -f "${overlay}" ] || continue
+      echo -n "Updating $(basename ${overlay})... "
+      cp -p "${overlay}" ${BOOT_ROOT}/overlays/
+      echo "done"
+    done
+  fi
 
 # update bootloader
  if [ -f ${SYSTEM_ROOT}/usr/share/bootloader/u-boot-rockchip.bin ]; then
