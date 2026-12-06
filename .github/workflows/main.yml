@@ -1,0 +1,103 @@
+name: Build LibreELEC RK3328
+
+on:
+  workflow_dispatch:
+    inputs:
+      uboot_system:
+        description: 'UBOOT_SYSTEM (board)'
+        required: true
+        default: 'box'
+        type: choice
+        options: [box, a1, roc-cc, rock64]
+      overlays:
+        description: 'Space-separated overlay names (e.g. rk3328-box-sdio-ext)'
+        required: false
+        default: ''
+        type: string
+      create_release:
+        description: 'Create GitHub Release with artifacts'
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    name: Build (${{ github.event.inputs.uboot_system }})
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 360
+    env:
+      PROJECT: Rockchip
+      DEVICE: RK3328
+      ARCH: aarch64
+      UBOOT_SYSTEM: ${{ github.event.inputs.uboot_system }}
+      OVERLAYS: ${{ github.event.inputs.overlays }}
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cmake cpio curl device-tree-compiler \
+            flex g++ gawk gcc git gperf libncurses5-dev libssl-dev libxml2-utils \
+            make patch python3 python3-distutils python3-pyelftools rsync \
+            squashfs-tools swig unzip wget xz-utils zlib1g-dev
+
+      - name: Checkout LibreELEC.tv (upstream)
+        uses: actions/checkout@v4
+        with:
+          repository: LibreELEC/LibreELEC.tv
+          ref: libreelec-12.2
+          path: LibreELEC.tv
+          fetch-depth: 0
+
+      - name: Apply fork patches
+        working-directory: LibreELEC.tv
+        run: |
+          git remote add fork https://github.com/ikjjnhhb/LibreELEC.tv-rk3328.git
+          git fetch fork rk3328-box-support
+          git cherry-pick $(git log --oneline --reverse --ancestry-path libreelec-12.2..fork/rk3328-box-support | cut -d' ' -f1) || true
+
+      - name: Setup ccache
+        run: |
+          ccache --max-size=5G
+          ccache -s
+
+      - name: Build LibreELEC image
+        working-directory: LibreELEC.tv
+        run: |
+          PROJECT=Rockchip DEVICE=RK3328 ARCH=aarch64 UBOOT_SYSTEM=${UBOOT_SYSTEM} \
+          OVERLAYS="${OVERLAYS}" make image 2>&1 | tee build.log
+
+      - name: Find artifacts
+        id: artifacts
+        working-directory: LibreELEC.tv
+        run: |
+          IMG=$(find . -name "LibreELEC-*-${DEVICE}-*.img.gz" -o -name "LibreELEC-*-${DEVICE}-*.tar" | head -1)
+          DTB=$(find . -name "*.dtb" -path "*/target/*" | head -1)
+          echo "img=${IMG}" >> $GITHUB_OUTPUT
+          echo "dtb=${DTB}" >> $GITHUB_OUTPUT
+          ls -lh ${IMG} ${DTB} 2>/dev/null || true
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libreelec-${{ env.DEVICE }}-${{ github.event.inputs.uboot_system }}-${{ github.sha }}
+          path: ${{ steps.artifacts.outputs.img }}
+          retention-days: 30
+
+      - name: Upload DTB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dtb-${{ env.DEVICE }}-${{ github.event.inputs.uboot_system }}
+          path: ${{ steps.artifacts.outputs.dtb }}
+          retention-days: 30
+
+      - name: ccache stats
+        if: always()
+        run: ccache -s
