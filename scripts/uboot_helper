@@ -301,6 +301,11 @@ devices = \
         'config': 'evb-rk3328_defconfig',
         'rockchip_legacy_boot': '1'
       },
+      'box': {
+        'dtb': 'rk3328-box.dtb',
+        'config': 'evb-rk3328_defconfig',
+        'rockchip_legacy_boot': '1'
+      },
       'roc-cc': {
         'dtb': 'rk3328-roc-cc.dtb',
         'config': 'roc-cc-rk3328_defconfig'
