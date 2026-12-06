@@ -2,11 +2,11 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="usbmuxd"
-PKG_VERSION="3ded00c9985a5108cfc7591a309f9a23d57a8cba"
-PKG_SHA256="fe4d04223b85add8bef6a2dd6452ef6f9bb1c0eb52ba036564c9aa8d1dd9dee2"
-PKG_REV="0"
+PKG_VERSION="78a75a31a6c016782a7aeb82cc14b331a7adbc83"
+PKG_SHA256="4026b417ae50000ea9f885f66ccfb27a959d16ba1c4da3bd9595261afef12a60"
+PKG_REV="1"
 PKG_ARCH="any"
-PKG_LICENSE="GPL-2.0-or-later"
+PKG_LICENSE="GPL-2.0-only OR GPL-3.0-only"
 PKG_SITE="http://www.libimobiledevice.org"
 PKG_URL="https://github.com/libimobiledevice/usbmuxd/archive/${PKG_VERSION}.tar.gz"
 PKG_DEPENDS_TARGET="toolchain libusb libimobiledevice libimobiledevice-glue libusbmuxd libplist"
