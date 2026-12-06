@@ -23,6 +23,9 @@
     ATF_PLATFORM="rk3328"
     ATF_BL31_BINARY="bl31/bl31.elf"
 
+  # WiFi firmware for the SSV6051 SDIO chip
+    FIRMWARE+=" ssv6051-firmware"
+
   # Kernel target
     KERNEL_TARGET="Image"
 
