@@ -3,12 +3,11 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="sundtek-mediatv"
-PKG_VERSION="7.0"
+PKG_VERSION="261204.081513"
 PKG_REV="0"
 PKG_ARCH="any"
 PKG_LICENSE="LicenseRef-nonfree"
-PKG_SITE="http://support.sundtek.com/"
-PKG_URL=""
+PKG_SITE="https://support.sundtek.com/"
 PKG_DEPENDS_TARGET="xmlstarlet:host 7-zip:host"
 PKG_SECTION="driver/dvb"
 PKG_SHORTDESC="Sundtek MediaTV: a Linux driver to add support for SUNDTEK USB DVB devices"
@@ -19,33 +18,36 @@ PKG_IS_ADDON="yes"
 PKG_ADDON_NAME="Sundtek MediaTV"
 PKG_ADDON_TYPE="xbmc.service"
 
-make_target() {
+case "${ARCH}" in
+  "aarch64")
+    PKG_SHA256="0f1dea21b5ecf64f25b80270d272874ed70669e66df25dcdb332dfb5f65aa506"
+    PKG_URL="https://sundtek.de/media/netinst/arm64/installer.tar.gz"
+    ;;
+  "arm")
+    PKG_SHA256="7f9fe5d15ae5c9ab94d0494fa1a03f367632f1bdab5f7a319845490b48a1d966"
+    PKG_URL="https://sundtek.de/media/netinst/armsysvhf/installer.tar.gz"
+    ;;
+  "x86_64")
+    PKG_SHA256="e4a3e3ba68642e8ef2574b806e8e90fb28e71258a634168bd4d54a39c2782d19"
+    PKG_URL="https://sundtek.de/media/netinst/64bit/installer.tar.gz"
+    ;;
+esac
+
+PKG_SOURCE_NAME="sundtek-mediatv-${ARCH}-${PKG_VERSION}.tar.gz"
+
+unpack() {
   mkdir -p ${PKG_BUILD}
-  cd ${PKG_BUILD}
+    tar -xzf ${SOURCES}/${PKG_NAME}/${PKG_SOURCE_NAME} -C ${PKG_BUILD}
+}
 
-  case ${TARGET_ARCH} in
-    x86_64)
-      INSTALLER_URL="http://sundtek.de/media/netinst/64bit/installer.tar.gz"
-      ;;
-    arm)
-      INSTALLER_URL="http://sundtek.de/media/netinst/armsysvhf/installer.tar.gz"
-      ;;
-    aarch64)
-      INSTALLER_URL="http://sundtek.de/media/netinst/arm64/installer.tar.gz"
-      ;;
-  esac
-
-  curl --fail -o installer.tar.gz ${INSTALLER_URL}
-
-  tar -xzf installer.tar.gz
-
+make_target() {
   chmod -R 755 opt/ etc/
 
-  rm -f  opt/bin/getinput.sh
-  rm -f  opt/bin/lirc.sh
-  rm -fr opt/lib/pm/
+  safe_remove opt/bin/getinput.sh
+  safe_remove opt/bin/lirc.sh
+  safe_remove opt/lib/pm/
 
-  curl --fail -o version.used http://sundtek.de/media/latest.phtml
+  echo "sundtek_installer_${PKG_VERSION}.sh" >version.used
 }
 
 addon() {
