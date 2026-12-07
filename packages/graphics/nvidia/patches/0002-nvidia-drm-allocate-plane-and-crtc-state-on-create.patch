@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Rudi Heitbaum <rudi@heitbaum.com>
+Date: Mon, 7 Dec 2026 10:14:32 +0000
+Subject: [PATCH 2/2] nvidia-drm: allocate plane and crtc state on create
+
+Linux 7.3 added an atomic_create_state callback to drm_plane_funcs and
+drm_crtc_funcs, and 7.4 removed the reset callback along with
+drm_atomic_helper_plane_reset() and drm_atomic_helper_crtc_reset():
+
+  nvidia-drm/nvidia-drm-crtc.c:2059:6: error: 'const struct
+  drm_plane_funcs' has no member named 'reset'
+
+atomic_create_state only returns a pristine state. drm_mode_config_reset()
+destroys the old state, installs the new one and resets vblank itself,
+and on 7.3 it uses atomic_create_state whenever reset is not set.
+
+Probe for the callback and, where it exists, allocate the subclassed
+nv_drm_plane_state and nv_drm_crtc_state directly and initialise the
+base with __drm_atomic_helper_plane_state_init() and
+__drm_atomic_helper_crtc_state_init(). That also drops the allocate,
+copy and free of a wrongly sized helper state the reset hooks needed.
+---
+ kernel/conftest.sh                      | 36 ++++++++++++++++
+ kernel/nvidia-drm/nvidia-drm-crtc.c     | 55 +++++++++++++++++++++++++
+ kernel/nvidia-drm/nvidia-drm-sources.mk |  2 +
+ 3 files changed, 93 insertions(+)
+
+diff --git a/kernel/conftest.sh b/kernel/conftest.sh
+index 440c5c421843..639ae9a02ee0 100755
+--- a/kernel/conftest.sh
++++ b/kernel/conftest.sh
+@@ -3795,6 +3795,42 @@ compile_test() {
+             compile_check_conftest "$CODE" "NV_DRM_CRTC_STATE_HAS_NO_VBLANK" "" "types"
+         ;;
+ 
++        drm_plane_funcs_has_atomic_create_state)
++            #
++            # Determine if the 'drm_plane_funcs' structure has an
++            # 'atomic_create_state' callback.
++            #
++            # Added in v7.3, which still calls '.reset' in preference
++            # to it. '.reset' was removed in v7.4.
++            #
++            CODE="
++            #include <drm/drm_plane.h>
++            void conftest_drm_plane_funcs_has_atomic_create_state(void) {
++                struct drm_plane_funcs funcs;
++                (void)funcs.atomic_create_state;
++            }"
++
++            compile_check_conftest "$CODE" "NV_DRM_PLANE_FUNCS_HAS_ATOMIC_CREATE_STATE" "" "types"
++        ;;
++
++        drm_crtc_funcs_has_atomic_create_state)
++            #
++            # Determine if the 'drm_crtc_funcs' structure has an
++            # 'atomic_create_state' callback.
++            #
++            # Added in v7.3, which still calls '.reset' in preference
++            # to it. '.reset' was removed in v7.4.
++            #
++            CODE="
++            #include <drm/drm_crtc.h>
++            void conftest_drm_crtc_funcs_has_atomic_create_state(void) {
++                struct drm_crtc_funcs funcs;
++                (void)funcs.atomic_create_state;
++            }"
++
++            compile_check_conftest "$CODE" "NV_DRM_CRTC_FUNCS_HAS_ATOMIC_CREATE_STATE" "" "types"
++        ;;
++
+         drm_mode_config_has_allow_fb_modifiers)
+             #
+             # Determine if the 'drm_mode_config' structure has
+diff --git a/kernel/nvidia-drm/nvidia-drm-crtc.c b/kernel/nvidia-drm/nvidia-drm-crtc.c
+index 47463bdfaf9f..cd2b8fec4ff3 100644
+--- a/kernel/nvidia-drm/nvidia-drm-crtc.c
++++ b/kernel/nvidia-drm/nvidia-drm-crtc.c
+@@ -44,6 +44,8 @@
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_color_mgmt.h>
+ 
++#include <linux/err.h>
++
+ /*
+  * The two arrays below specify the PQ EOTF transfer function that's used to
+  * convert from PQ encoded L'M'S' fixed-point to linear LMS FP16. This transfer
+@@ -1912,6 +1914,28 @@ static int nv_drm_plane_atomic_get_property(
+     return -EINVAL;
+ }
+ 
++#if defined(NV_DRM_PLANE_FUNCS_HAS_ATOMIC_CREATE_STATE)
++/**
++ * nv_drm_plane_atomic_create_state - plane state create hook
++ * @plane: DRM plane
++ *
++ * Allocate a pristine DRM plane state.
++ */
++static struct drm_plane_state *
++nv_drm_plane_atomic_create_state(struct drm_plane *plane)
++{
++    struct nv_drm_plane_state *nv_plane_state =
++        nv_drm_calloc(1, sizeof(*nv_plane_state));
++
++    if (!nv_plane_state) {
++        return ERR_PTR(-ENOMEM);
++    }
++
++    __drm_atomic_helper_plane_state_init(&nv_plane_state->base, plane);
++
++    return &nv_plane_state->base;
++}
++#else
+ /**
+  * nv_drm_plane_atomic_reset - plane state reset hook
+  * @plane: DRM plane
+@@ -1942,6 +1966,7 @@ static void nv_drm_plane_atomic_reset(struct drm_plane *plane)
+         kfree(nv_plane_state);
+     }
+ }
++#endif
+ 
+ 
+ static struct drm_plane_state *
+@@ -2056,7 +2081,11 @@ static const struct drm_plane_funcs nv_plane_funcs = {
+     .update_plane           = drm_atomic_helper_update_plane,
+     .disable_plane          = drm_atomic_helper_disable_plane,
+     .destroy                = nv_drm_plane_destroy,
++#if defined(NV_DRM_PLANE_FUNCS_HAS_ATOMIC_CREATE_STATE)
++    .atomic_create_state    = nv_drm_plane_atomic_create_state,
++#else
+     .reset                  = nv_drm_plane_atomic_reset,
++#endif
+     .atomic_get_property    = nv_drm_plane_atomic_get_property,
+     .atomic_set_property    = nv_drm_plane_atomic_set_property,
+     .atomic_duplicate_state = nv_drm_plane_atomic_duplicate_state,
+@@ -2143,6 +2172,27 @@ static inline struct nv_drm_crtc_state *nv_drm_crtc_state_alloc(void)
+ }
+ 
+ 
++#if defined(NV_DRM_CRTC_FUNCS_HAS_ATOMIC_CREATE_STATE)
++/**
++ * nv_drm_atomic_crtc_create_state - crtc state create hook
++ * @crtc: DRM crtc
++ *
++ * Allocate a pristine DRM crtc state.
++ */
++static struct drm_crtc_state *
++nv_drm_atomic_crtc_create_state(struct drm_crtc *crtc)
++{
++    struct nv_drm_crtc_state *nv_state = nv_drm_crtc_state_alloc();
++
++    if (!nv_state) {
++        return ERR_PTR(-ENOMEM);
++    }
++
++    __drm_atomic_helper_crtc_state_init(&nv_state->base, crtc);
++
++    return &nv_state->base;
++}
++#else
+ /**
+  * nv_drm_atomic_crtc_reset - crtc state reset hook
+  * @crtc: DRM crtc
+@@ -2172,6 +2222,7 @@ static void nv_drm_atomic_crtc_reset(struct drm_crtc *crtc)
+         kfree(nv_state);
+     }
+ }
++#endif
+ 
+ /**
+  * nv_drm_atomic_crtc_duplicate_state - crtc state duplicate hook
+@@ -2265,7 +2316,11 @@ static void nv_drm_atomic_crtc_destroy_state(struct drm_crtc *crtc,
+ static struct drm_crtc_funcs nv_crtc_funcs = {
+     .set_config             = drm_atomic_helper_set_config,
+     .page_flip              = drm_atomic_helper_page_flip,
++#if defined(NV_DRM_CRTC_FUNCS_HAS_ATOMIC_CREATE_STATE)
++    .atomic_create_state    = nv_drm_atomic_crtc_create_state,
++#else
+     .reset                  = nv_drm_atomic_crtc_reset,
++#endif
+     .destroy                = nv_drm_crtc_destroy,
+     .atomic_get_property    = nv_drm_atomic_crtc_get_property,
+     .atomic_set_property    = nv_drm_atomic_crtc_set_property,
+diff --git a/kernel/nvidia-drm/nvidia-drm-sources.mk b/kernel/nvidia-drm/nvidia-drm-sources.mk
+index abbce8e07f71..08ce67daddb8 100644
+--- a/kernel/nvidia-drm/nvidia-drm-sources.mk
++++ b/kernel/nvidia-drm/nvidia-drm-sources.mk
+@@ -84,6 +84,8 @@ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_gem_object_vmap_has_map_arg
+ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_plane_atomic_check_has_atomic_state_arg
+ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_device_has_pdev
+ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_state_has_no_vblank
++NV_CONFTEST_TYPE_COMPILE_TESTS += drm_plane_funcs_has_atomic_create_state
++NV_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_funcs_has_atomic_create_state
+ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_has_allow_fb_modifiers
+ NV_CONFTEST_TYPE_COMPILE_TESTS += drm_has_hdr_output_metadata
+ NV_CONFTEST_TYPE_COMPILE_TESTS += dma_resv_add_fence
+-- 
+2.53.0
+
