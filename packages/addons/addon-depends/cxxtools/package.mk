@@ -3,8 +3,8 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="cxxtools"
-PKG_VERSION="ebe7e0fe30488b10ed19922522412a8a20fa0c93"
-PKG_SHA256="de7216e8d15144a5c399cfed58c43557558d73a457c4517e90f3973865ed0eab"
+PKG_VERSION="e519b4635208afe0b2b0911f6afbf40efbd805b0"
+PKG_SHA256="310860aa31aa9e50434f266e1d65ff5712b4fec2e229257be1e6dea9e0f69baa"
 PKG_LICENSE="LGPL-2.1-or-later"
 PKG_SITE="https://github.com/maekitalo/cxxtools"
 PKG_URL="${PKG_SITE}/archive/${PKG_VERSION}.tar.gz"
