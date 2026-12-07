@@ -4,7 +4,7 @@
 PKG_NAME="game.libretro.dolphin"
 PKG_VERSION="2609.0.0.41-Piers"
 PKG_SHA256="15fede5861a0279a8a7c3955de2570fd70a78e04d79623f9e1168b3586d736d5"
-PKG_REV="1"
+PKG_REV="2"
 PKG_ARCH="x86_64"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/kodi-game/game.libretro.dolphin"

@@ -2,8 +2,8 @@
 # Copyright (C) 2026-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libretro-dolphin"
-PKG_VERSION="0863ee3700978e826b0d95b72d4742e537a7325b"
-PKG_SHA256="dfc2753d4742c643b30e6e7f7153750a8cf289006b56c91cb4dd650f129d1d9c"
+PKG_VERSION="ddb9af1c023099779baa45d49f8037668d8114fc"
+PKG_SHA256="2897a65c69d2333065c2b75690a24a4539db7635771e3fc220e923c022980445"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/libretro/dolphin"
 PKG_URL="https://github.com/sunlollyking/dolphin/releases/download/libretro-dolphin-${PKG_VERSION:0:10}/${PKG_NAME}-${PKG_VERSION}.tar.xz"
