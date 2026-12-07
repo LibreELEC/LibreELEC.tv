@@ -3,8 +3,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="intel-vaapi-driver"
-PKG_VERSION="2.4.5"
-PKG_SHA256="f89f77bc46ec6f46392c1b90b9bf34d09f908bf33c9d16d385897b1fe282bacc"
+PKG_VERSION="2.4.6"
+PKG_SHA256="c8c4d9f017504a212917e9694a93f3daabae916ba4c561112f711e1ce9f0b864"
 PKG_ARCH="x86_64"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/irql-notlessorequal/intel-vaapi-driver"
