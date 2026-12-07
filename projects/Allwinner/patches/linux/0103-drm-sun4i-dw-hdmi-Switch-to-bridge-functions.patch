@@ -144,7 +144,7 @@ index 983826001f12..798247538c62 100644
  	if (!pdev->dev.of_node)
  		return -ENODEV;
  
--	hdmi = devm_kzalloc(&pdev->dev, sizeof(*hdmi), GFP_KERNEL);
+-	hdmi = devm_kzalloc_obj(&pdev->dev, *hdmi);
 -	if (!hdmi)
 -		return -ENOMEM;
 +	/*
