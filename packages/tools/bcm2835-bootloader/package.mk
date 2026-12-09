@@ -3,8 +3,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="bcm2835-bootloader"
-PKG_VERSION="d38af811ee125d19492fc0666a29477619b2bc07"
-PKG_SHA256="24668adad7f936f88f8bf32e96b7a0b0eb0403655735c43dcb8bdda287ddb66a"
+PKG_VERSION="56306e81b6701ad72f2fb2a1ff1b543c1d4de332"
+PKG_SHA256="d0e5b5f1fd3c16f62b65afca41bcb46481328ea709b987899338f5d0189ebc4c"
 PKG_ARCH="arm aarch64"
 PKG_LICENSE="LicenseRef-nonfree"
 PKG_SITE="http://www.broadcom.com"
