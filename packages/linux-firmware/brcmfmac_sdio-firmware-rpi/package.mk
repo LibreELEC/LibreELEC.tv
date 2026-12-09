@@ -3,8 +3,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="brcmfmac_sdio-firmware-rpi"
-PKG_VERSION="445240053c78b4704e818c94a787eb2a08707d95"
-PKG_SHA256="949a6880d8c9e62d7680beadf37b2bb9f3547768e768ec9f507f9c41fc22653b"
+PKG_VERSION="d8520a3b00ed1bf6c6bd1ab7dda1cee6cdec99a3"
+PKG_SHA256="6e5e33965bf449d72ced05d8c2e4dce7d2b951fb4c5d84e818b3d8c823574e06"
 PKG_LICENSE="LicenseRef-firmware-Broadcom"
 PKG_SITE="https://github.com/LibreELEC/LibreELEC.tv"
 PKG_URL="https://github.com/LibreELEC/${PKG_NAME}/archive/${PKG_VERSION}.tar.gz"
