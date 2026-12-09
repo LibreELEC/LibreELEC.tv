@@ -21,7 +21,7 @@
   GREETING4=""
 
 # Root password to integrate in the target system
-  ROOT_PASSWORD="libreelec"
+  ROOT_PASSWORD="leiot"
 
 # Force a root password change on first login (yes / no)
   FORCE_ROOT_PASSWORD_CHANGE="yes"
