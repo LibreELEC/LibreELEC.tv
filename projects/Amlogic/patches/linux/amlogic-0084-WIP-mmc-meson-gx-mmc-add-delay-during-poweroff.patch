@@ -1,0 +1,24 @@
+From 67aa3e214ecae0d7aa039e80999bd818179ee378 Mon Sep 17 00:00:00 2001
+From: Da Xue <da@libre.computer>
+Date: Sun, 22 Jun 2025 17:46:21 -0400
+Subject: [PATCH 084/212] WIP: mmc: meson-gx-mmc: add delay during poweroff
+
+---
+ drivers/mmc/host/meson-gx-mmc.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/mmc/host/meson-gx-mmc.c b/drivers/mmc/host/meson-gx-mmc.c
+index d2b9b5df9596..9ced3bf84c5f 100644
+--- a/drivers/mmc/host/meson-gx-mmc.c
++++ b/drivers/mmc/host/meson-gx-mmc.c
+@@ -621,6 +621,7 @@ static void meson_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 	case MMC_POWER_OFF:
+ 		mmc_regulator_set_ocr(mmc, mmc->supply.vmmc, 0);
+ 		mmc_regulator_disable_vqmmc(mmc);
++		msleep(50);
+ 
+ 		break;
+ 
+-- 
+2.43.0
+
