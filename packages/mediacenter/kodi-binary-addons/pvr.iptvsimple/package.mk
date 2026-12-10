@@ -3,9 +3,9 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.iptvsimple"
-PKG_VERSION="22.6.5-Piers"
-PKG_SHA256="7efb36a0c48ae1a16fec14d1e705003c22abf13d2a318448ffb122fc0afcfa70"
-PKG_REV="2"
+PKG_VERSION="22.7.1-Piers"
+PKG_SHA256="08e3045b34dec5cda93089e170c3df398b5aded657bb86e5bf79c4f388b268e0"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/kodi-pvr/pvr.iptvsimple"
