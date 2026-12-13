@@ -3,8 +3,8 @@
 # Copyright (C) 2021-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vulkan-tools"
-PKG_VERSION="1.4.370"
-PKG_SHA256="4fe87d99a7fcdf576da8fd47f54bca220851f25e459cd1625db2fd6b59fc2221"
+PKG_VERSION="1.4.371"
+PKG_SHA256="af07828b7aab568331a59180e80bdef2944417a1d25aa99ad7ec0f9860a51907"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="https://github.com/KhronosGroup/Vulkan-Tools"
 PKG_URL="https://github.com/KhronosGroup/Vulkan-tools/archive/v${PKG_VERSION}.tar.gz"
