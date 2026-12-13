@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="curl"
-PKG_VERSION="8.23.0"
-PKG_SHA256="8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5"
+PKG_VERSION="8.24.0"
+PKG_SHA256="fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174"
 PKG_LICENSE="curl"
 PKG_SITE="https://curl.haxx.se"
 PKG_URL="https://curl.haxx.se/download/${PKG_NAME}-${PKG_VERSION}.tar.xz"
