@@ -2,9 +2,9 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="syncthing"
-PKG_VERSION="2.1.7"
-PKG_SHA256="5b84abd0e8b187f618fb2c38c37fa37ce0b377a275d3e0b981bad94176a24afa"
-PKG_REV="0"
+PKG_VERSION="2.2.0"
+PKG_SHA256="52c5d17cb293e491485f284f4148cb9d0379c68c087179d350ee7bbb993b5540"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="MPL-2.0"
 PKG_SITE="https://syncthing.net/"
