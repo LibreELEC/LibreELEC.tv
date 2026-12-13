@@ -3,8 +3,8 @@
 # Copyright (C) 2021-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vulkan-loader"
-PKG_VERSION="1.4.370"
-PKG_SHA256="10450ebbc1a06dca207be7db6dae0e5a8b1c499a21bb0e26407b48e01ce550c5"
+PKG_VERSION="1.4.371"
+PKG_SHA256="412b457ae344ff65c4d131ede0d61a991167f07d609dc57edfc7b3dbf7b703e0"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="https://github.com/KhronosGroup/Vulkan-Loader"
 PKG_URL="https://github.com/KhronosGroup/Vulkan-Loader/archive/v${PKG_VERSION}.tar.gz"
