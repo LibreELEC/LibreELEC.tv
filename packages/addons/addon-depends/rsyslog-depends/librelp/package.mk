@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="librelp"
-PKG_VERSION="1.14.0"
-PKG_SHA256="8f1a2db0708995b9102e0ad204edd54fe1cac5584e71a431b2405775f49e933b"
+PKG_VERSION="2.0.0"
+PKG_SHA256="08441ec55fcaf98786cc7c74d8de3d537f8fc6e53ad4f1ad492b5f869bee2e1b"
 PKG_LICENSE="GPL-3.0-or-later"
 PKG_SITE="https://www.rsyslog.com/category/librelp/"
 PKG_URL="https://download.rsyslog.com/librelp/${PKG_NAME}-${PKG_VERSION}.tar.gz"

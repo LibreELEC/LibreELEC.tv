@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="cups"
-PKG_VERSION="2.4.20"
-PKG_SHA256="213084ea7bf4f9fb718a9743eed81ef2600b8c90448ead7fa77cedcf0eadc076"
+PKG_VERSION="2.4.21"
+PKG_SHA256="fb3d22d149be67073fd69d2d47dbd7fdee6ef9a10cbbb05bad3d68b7924c53b2"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="http://www.cups.org"
 PKG_URL="https://github.com/openprinting/cups/archive/v${PKG_VERSION}.tar.gz"

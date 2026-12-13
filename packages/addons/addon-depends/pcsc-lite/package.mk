@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pcsc-lite"
-PKG_VERSION="2.5.4"
-PKG_SHA256="23b1c644ab4f13269d3a9ff26734f473f622deff6ed60492171a9a25f603f078"
+PKG_VERSION="2.5.5"
+PKG_SHA256="388142b5908763afacbe8fff25f50f025c30a45697e1314e0a113f2e7e6eee4d"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://pcsclite.apdu.fr"
 PKG_URL="https://pcsclite.apdu.fr/files/pcsc-lite-${PKG_VERSION}.tar.xz"

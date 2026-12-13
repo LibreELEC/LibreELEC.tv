@@ -3,8 +3,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libhdhomerun"
-PKG_VERSION="20261204"
-PKG_SHA256="75882951e4be9f558ad43706f2818cf1e87ba4fb46b01b468f5401d6a3e1bc11"
+PKG_VERSION="20261212"
+PKG_SHA256="a2e02fb74096a029fc6456f6a2c3f2efcbbd4d3d0ac5e9c55e949444ab4e6f42"
 PKG_LICENSE="LGPL-2.1-or-later"
 PKG_SITE="http://www.silicondust.com"
 PKG_URL="https://download.silicondust.com/hdhomerun/libhdhomerun_${PKG_VERSION}.tgz"

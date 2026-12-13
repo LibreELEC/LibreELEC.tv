@@ -2,8 +2,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libmpdclient"
-PKG_VERSION="2.27"
-PKG_SHA256="88945b5abc11d8f4cea2bb7028e545024a6e060650bd65527a29bc9400daead8"
+PKG_VERSION="2.28"
+PKG_SHA256="3b744c991c2ae9ba80e09a8b73cdbbfe50ef01fa396303757aefe07ccf600d9a"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://www.musicpd.org"
 PKG_URL="https://www.musicpd.org/download/libmpdclient/2/libmpdclient-${PKG_VERSION}.tar.xz"

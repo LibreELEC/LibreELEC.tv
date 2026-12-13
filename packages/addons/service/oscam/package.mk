@@ -4,7 +4,7 @@
 PKG_NAME="oscam"
 PKG_VERSION="11991"
 PKG_SHA256="106123df42def19dcc59f95c21f3956b09270724d2543244ac8f21e830d1401c"
-PKG_REV="1"
+PKG_REV="2"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-3.0-only"
 PKG_SITE="https://git.streamboard.tv/common/oscam/-/wikis"
