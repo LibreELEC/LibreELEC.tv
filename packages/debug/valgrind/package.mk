@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="valgrind"
-PKG_VERSION="3.28.0"
-PKG_SHA256="9f7a18d128f05d3a80fea53e6953f34aad7200a425ceaee46099a8a798a7dd9c"
+PKG_VERSION="3.28.1"
+PKG_SHA256="7e3b7a78a2a98bb66152568307c6ada34fa792f5a284d4b684b8dabae508edcb"
 PKG_LICENSE="GPL-3.0-or-later"
 PKG_SITE="https://valgrind.org/"
 PKG_URL="https://sourceware.org/pub/valgrind/${PKG_NAME}-${PKG_VERSION}.tar.bz2"
