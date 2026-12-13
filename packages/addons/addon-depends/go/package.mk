@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="go"
-PKG_VERSION="1.27.4"
-PKG_SHA256="89c2891539e2d372572836ede46d5073d54f356cba062cc0b39c1fffaf724a89"
+PKG_VERSION="1.27.5"
+PKG_SHA256="1f980e9b0e461399874c1455738650dd6438b710c5f2c6fc33fc9f607dca7190"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://golang.org"
 PKG_URL="https://github.com/golang/go/archive/${PKG_NAME}${PKG_VERSION}.tar.gz"
