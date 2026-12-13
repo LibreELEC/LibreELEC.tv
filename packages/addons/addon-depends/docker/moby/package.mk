@@ -2,8 +2,8 @@
 # Copyright (C) 2022-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="moby"
-PKG_VERSION="29.10.1"
-PKG_SHA256="1db604788073ae5bf91567777746d3f269a91d546209cc9c009a2611303d3fae"
+PKG_VERSION="29.10.2"
+PKG_SHA256="caf374d29b3436b06a77c6878d305df061aab2c5fbac493f28ca4a5b257f5e5b"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="https://mobyproject.org/"
 PKG_URL="https://github.com/moby/moby/archive/docker-v${PKG_VERSION}.tar.gz"
@@ -13,7 +13,7 @@ PKG_TOOLCHAIN="manual"
 PKG_NO_REFRESH_PATCHES="tools/moby/gen-patches.sh"
 
 # Git commit of the matching release https://github.com/moby/moby
-export PKG_GIT_COMMIT="54cd494d0b39abfc7a958fcc876f706271f8b909"
+export PKG_GIT_COMMIT="d47b4722349508a1cdad9fe684a649feedec33de"
 
 PKG_MOBY_BUILDTAGS="daemon \
                     autogen \
