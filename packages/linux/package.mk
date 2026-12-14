@@ -37,8 +37,8 @@ case "${LINUX}" in
     PKG_PATCH_DIRS="default rockchip"
     ;;
   *)
-    PKG_VERSION="7.4-rc6"
-    PKG_SHA256="82992140f2ad30987797e29b35a68e84dcbd6a51d4e66815ebb26952429eb825"
+    PKG_VERSION="7.4-rc7"
+    PKG_SHA256="cd2dcf0b09e287d82d400897db820882f87e7a3b4824d8ea58513e0d41a0f0e4"
     PKG_URL="https://git.kernel.org/torvalds/t/linux-${PKG_VERSION}.tar.gz"
     PKG_PATCH_DIRS="default"
     case ${DEVICE} in
