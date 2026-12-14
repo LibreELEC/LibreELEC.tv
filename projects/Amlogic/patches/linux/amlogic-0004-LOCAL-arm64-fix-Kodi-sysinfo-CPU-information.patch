@@ -1,7 +1,7 @@
-From 43f9a1569c75507601020de3beee6913cd60b520 Mon Sep 17 00:00:00 2001
+From d61bbc603ea2169cecae915218fe9cdd1ad46a33 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 13 Apr 2019 05:45:18 +0000
-Subject: [PATCH 004/212] LOCAL: arm64: fix Kodi sysinfo CPU information
+Subject: [PATCH 004/232] LOCAL: arm64: fix Kodi sysinfo CPU information
 
 This allows the CPU information to show in the Kodi sysinfo screen, e.g.
 

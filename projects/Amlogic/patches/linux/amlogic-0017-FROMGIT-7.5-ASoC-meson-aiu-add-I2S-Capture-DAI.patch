@@ -1,7 +1,7 @@
-From d8ed8a8a7534950cb2fe8e3706dffc4eed8036ae Mon Sep 17 00:00:00 2001
+From b3eecf125e08e5130637891b6cc97559f6eb6481 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Sun, 18 Oct 2026 12:18:02 +0200
-Subject: [PATCH 017/212] FROMGIT(7.5): ASoC: meson: aiu: add I2S Capture DAI
+Subject: [PATCH 017/232] FROMGIT(7.5): ASoC: meson: aiu: add I2S Capture DAI
 
 Add capture stream to CPU_I2S_ENCODER making it able to handle both
 playback and capture streams. Captured data is formatted from

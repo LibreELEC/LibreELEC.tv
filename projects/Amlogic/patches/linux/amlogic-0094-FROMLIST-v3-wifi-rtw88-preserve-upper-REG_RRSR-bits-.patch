@@ -1,0 +1,35 @@
+From d76c15d424e3b190c88c2418c95fce5890770b20 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:07 +0000
+Subject: [PATCH 094/232] FROMLIST(v3): wifi: rtw88: preserve upper REG_RRSR
+ bits in rtw_phy_rrsr_update
+
+rtw_phy_rrsr_update() currently writes all 32 bits of REG_RRSR during
+the watchdog update, clobbering byte 2 (0x0442, BITS_RRSR_RSC) used for
+40 MHz primary channel offset configuration.
+
+Restrict the update to RRSR_RATE_ORDER_MAX (bits [19:0]) so the upper
+configuration bits are preserved.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/phy.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/phy.c b/drivers/net/wireless/realtek/rtw88/phy.c
+index e2515a662bb3..b3886c1b6673 100644
+--- a/drivers/net/wireless/realtek/rtw88/phy.c
++++ b/drivers/net/wireless/realtek/rtw88/phy.c
+@@ -661,7 +661,8 @@ static void rtw_phy_rrsr_update(struct rtw_dev *rtwdev)
+ 
+ 	dm_info->rrsr_mask_min = RRSR_RATE_ORDER_MAX;
+ 	rtw_iterate_stas(rtwdev, rtw_phy_rrsr_mask_min_iter, rtwdev);
+-	rtw_write32(rtwdev, REG_RRSR, dm_info->rrsr_val_init & dm_info->rrsr_mask_min);
++	rtw_write32_mask(rtwdev, REG_RRSR, RRSR_RATE_ORDER_MAX,
++			 dm_info->rrsr_val_init & dm_info->rrsr_mask_min);
+ }
+ 
+ static void rtw_phy_dpk_track(struct rtw_dev *rtwdev)
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
-From ee487501825f811e55dc983e30e2886d9b25095f Mon Sep 17 00:00:00 2001
+From 11cde8cfc319f07325fb390bff6b541da0029397 Mon Sep 17 00:00:00 2001
 From: Carlo Caione <ccaione@baylibre.com>
 Date: Thu, 29 Oct 2026 19:37:35 +0100
-Subject: [PATCH 024/212] FROMGIT(7.5): clk: meson: g12a: fix ENCP clock
+Subject: [PATCH 024/232] FROMGIT(7.5): clk: meson: g12a: fix ENCP clock
  selection
 
 The ENCP clock uses ENCT's settings by mistake. Change the selector

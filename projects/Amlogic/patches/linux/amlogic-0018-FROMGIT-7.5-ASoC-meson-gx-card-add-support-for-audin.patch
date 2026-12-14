@@ -1,7 +1,7 @@
-From eb936eefc61816dcf4a03ed05f9ac5b3d75c2d05 Mon Sep 17 00:00:00 2001
+From 022d0d8a1477186b25391d785c142f7fece47a01 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Sun, 18 Oct 2026 12:18:03 +0200
-Subject: [PATCH 018/212] FROMGIT(7.5): ASoC: meson: gx-card: add support for
+Subject: [PATCH 018/232] FROMGIT(7.5): ASoC: meson: gx-card: add support for
  audin FIFO
 
 Slightly modify "gx_card_cpu_identify()" by making the compatible matching

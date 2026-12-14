@@ -1,0 +1,134 @@
+From 2bc611e5ab7d2b470edd3310e9da68d283d97532 Mon Sep 17 00:00:00 2001
+From: Mehmet Fide <mehmet.fide@screeningeagle.com>
+Date: Sat, 21 Nov 2026 20:15:26 +0100
+Subject: [PATCH 040/232] FROMGIT(7.5): wifi: rtw88: report the frames purged
+ from the TX report queue
+
+Frames waiting for a TX report of the firmware are freed with
+skb_queue_purge() when the report times out and in rtw_core_deinit().
+mac80211 gets no TX status for them, and the frames it keeps for the
+TX status of user space stay pending until ieee80211_free_hw() warns.
+On an RTL8822CE, after a firmware crash and an unbind:
+
+rtw88_8822ce 0000:01:00.0: failed to get tx report from firmware
+[...]
+Have pending ack frames!
+WARNING: net/mac80211/main.c:1761 at ieee80211_free_ack_frame+0x4c/0x70 [mac80211], CPU#1: sh/24725
+Call trace:
+ ieee80211_free_ack_frame+0x4c/0x70 [mac80211] (P)
+ idr_for_each+0x6c/0xf4
+ ieee80211_free_hw+0x30/0x8c [mac80211]
+ rtw_pci_remove+0xd8/0xf0 [rtw88_pci]
+
+Free them with ieee80211_purge_tx_queue() instead, which reports them
+as dropped. Clear the TX status of a frame when it is queued, as
+rtw_tx_report_handle() does, so that a purged frame does not report
+its leftover TX control data as status flags and link ID.
+
+Fixes: e3037485c68e ("rtw88: new Realtek 802.11ac driver")
+Signed-off-by: Mehmet Fide <mehmet.fide@screeningeagle.com>
+Reviewed-by: Luka Gejak <luka.gejak@linux.dev>
+Acked-by: Ping-Ke Shih <pkshih@realtek.com>
+Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+Link: https://patch.msgid.link/20261121191528.591334-3-mehmet.fide@gmail.com
+---
+ drivers/net/wireless/realtek/rtw88/main.c |  5 +----
+ drivers/net/wireless/realtek/rtw88/tx.c   | 25 ++++++++++++++++++-----
+ drivers/net/wireless/realtek/rtw88/tx.h   |  1 +
+ 3 files changed, 22 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+index b72173964bdd..53d985ae8a6b 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -2229,7 +2229,6 @@ void rtw_core_deinit(struct rtw_dev *rtwdev)
+ 	struct rtw_fw_state *fw = &rtwdev->fw;
+ 	struct rtw_fw_state *wow_fw = &rtwdev->wow_fw;
+ 	struct rtw_rsvd_page *rsvd_pkt, *tmp;
+-	unsigned long flags;
+ 
+ 	rtw_wait_firmware_completion(rtwdev);
+ 
+@@ -2241,9 +2240,7 @@ void rtw_core_deinit(struct rtw_dev *rtwdev)
+ 
+ 	destroy_workqueue(rtwdev->tx_wq);
+ 	timer_delete_sync(&rtwdev->tx_report.purge_timer);
+-	spin_lock_irqsave(&rtwdev->tx_report.q_lock, flags);
+-	skb_queue_purge(&rtwdev->tx_report.queue);
+-	spin_unlock_irqrestore(&rtwdev->tx_report.q_lock, flags);
++	rtw_tx_report_purge(rtwdev);
+ 	skb_queue_purge(&rtwdev->coex.queue);
+ 	skb_queue_purge(&rtwdev->c2h_queue);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/tx.c b/drivers/net/wireless/realtek/rtw88/tx.c
+index 82c1af94f1cc..b2d800535d0e 100644
+--- a/drivers/net/wireless/realtek/rtw88/tx.c
++++ b/drivers/net/wireless/realtek/rtw88/tx.c
+@@ -178,32 +178,47 @@ static void rtw_tx_report_enable(struct rtw_dev *rtwdev,
+ 	pkt_info->report = true;
+ }
+ 
++void rtw_tx_report_purge(struct rtw_dev *rtwdev)
++{
++	struct rtw_tx_report *tx_report = &rtwdev->tx_report;
++	struct sk_buff_head purge;
++	unsigned long flags;
++
++	__skb_queue_head_init(&purge);
++
++	spin_lock_irqsave(&tx_report->q_lock, flags);
++	skb_queue_splice_init(&tx_report->queue, &purge);
++	spin_unlock_irqrestore(&tx_report->q_lock, flags);
++
++	ieee80211_purge_tx_queue(rtwdev->hw, &purge);
++}
++
+ void rtw_tx_report_purge_timer(struct timer_list *t)
+ {
+ 	struct rtw_dev *rtwdev = timer_container_of(rtwdev, t,
+ 						    tx_report.purge_timer);
+ 	struct rtw_tx_report *tx_report = &rtwdev->tx_report;
+-	unsigned long flags;
+ 
+ 	if (skb_queue_len(&tx_report->queue) == 0)
+ 		return;
+ 
+ 	rtw_warn(rtwdev, "failed to get tx report from firmware\n");
+ 
+-	spin_lock_irqsave(&tx_report->q_lock, flags);
+-	skb_queue_purge(&tx_report->queue);
+-	spin_unlock_irqrestore(&tx_report->q_lock, flags);
++	rtw_tx_report_purge(rtwdev);
+ }
+ 
+ void rtw_tx_report_enqueue(struct rtw_dev *rtwdev, struct sk_buff *skb, u8 sn)
+ {
++	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
+ 	struct rtw_tx_report *tx_report = &rtwdev->tx_report;
+ 	unsigned long timeout;
+ 	unsigned long flags;
+ 	u8 *drv_data;
+ 
++	ieee80211_tx_info_clear_status(info);
++
+ 	/* pass sn to tx report handler through driver data */
+-	drv_data = (u8 *)IEEE80211_SKB_CB(skb)->status.status_driver_data;
++	drv_data = (u8 *)info->status.status_driver_data;
+ 	*drv_data = sn;
+ 
+ 	spin_lock_irqsave(&tx_report->q_lock, flags);
+diff --git a/drivers/net/wireless/realtek/rtw88/tx.h b/drivers/net/wireless/realtek/rtw88/tx.h
+index a68ba3b12159..f5f14d2610a7 100644
+--- a/drivers/net/wireless/realtek/rtw88/tx.h
++++ b/drivers/net/wireless/realtek/rtw88/tx.h
+@@ -101,6 +101,7 @@ void rtw_tx_pkt_info_update(struct rtw_dev *rtwdev,
+ 			    struct sk_buff *skb);
+ void rtw_tx_fill_tx_desc(struct rtw_dev *rtwdev,
+ 			 struct rtw_tx_pkt_info *pkt_info, struct sk_buff *skb);
++void rtw_tx_report_purge(struct rtw_dev *rtwdev);
+ void rtw_tx_report_enqueue(struct rtw_dev *rtwdev, struct sk_buff *skb, u8 sn);
+ void rtw_tx_report_handle(struct rtw_dev *rtwdev, struct sk_buff *skb, int src);
+ void rtw_tx_rsvd_page_pkt_info_update(struct rtw_dev *rtwdev,
+-- 
+2.43.0
+

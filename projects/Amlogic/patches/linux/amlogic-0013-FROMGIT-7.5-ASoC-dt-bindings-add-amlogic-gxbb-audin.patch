@@ -1,7 +1,7 @@
-From 044f792324070d8cbdc4ff0721b4f5914e9435ab Mon Sep 17 00:00:00 2001
+From ea63f8354c80fd233b3a6e1923d747d7f1af78d8 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Sun, 18 Oct 2026 12:17:58 +0200
-Subject: [PATCH 013/212] FROMGIT(7.5): ASoC: dt-bindings: add
+Subject: [PATCH 013/232] FROMGIT(7.5): ASoC: dt-bindings: add
  amlogic,gxbb-audin
 
 AUDIN provides I2S audio input support to the Meson GXBB and GXL SoCs.

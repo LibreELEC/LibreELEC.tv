@@ -1,7 +1,7 @@
-From 3ec447fe3e8df37c1b8f6d25425815319711b2d9 Mon Sep 17 00:00:00 2001
+From 037494d031c5f3adda6daf1f0697278697145e54 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Sun, 18 Oct 2026 12:17:59 +0200
-Subject: [PATCH 014/212] FROMGIT(7.5): ASoC: meson: build gx-formatter as a
+Subject: [PATCH 014/232] FROMGIT(7.5): ASoC: meson: build gx-formatter as a
  separate module
 
 Instead of including it in 'snd-soc-meson-aiu', create a separate module

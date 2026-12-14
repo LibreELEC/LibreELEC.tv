@@ -1,7 +1,7 @@
-From 6f7a9910bc2b041f5f64dd06778af2e6f359e512 Mon Sep 17 00:00:00 2001
+From 3ff8a531085b4b00a729b072b3207eae535aa9b7 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 22 Jun 2026 16:56:15 +0000
-Subject: [PATCH 012/212] LOCAL: arm64: dts: amlogic: g12: add dummy mali GPU
+Subject: [PATCH 012/232] LOCAL: arm64: dts: amlogic: g12: add dummy mali GPU
  regulator
 
 The Mali-G31/G52 GPU OPP table specifies an operating voltage so the
@@ -20,7 +20,7 @@ Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
  1 file changed, 16 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
-index 8205b7f80f3f..985738b2df47 100644
+index db7add672a77..84e0fa8638fd 100644
 --- a/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
 +++ b/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
 @@ -59,6 +59,21 @@ efuse: efuse {

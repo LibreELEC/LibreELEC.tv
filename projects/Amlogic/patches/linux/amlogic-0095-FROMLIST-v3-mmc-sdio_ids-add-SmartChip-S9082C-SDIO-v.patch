@@ -1,0 +1,32 @@
+From 52c44094d1309bc6bb2e2f76e26836cbd956a4f0 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:45:57 +0000
+Subject: [PATCH 095/232] FROMLIST(v3): mmc: sdio_ids: add SmartChip S9082C
+ SDIO vendor and device IDs
+
+Add SDIO_VENDOR_ID_SMARTCHIP (0x02e7) and SDIO_DEVICE_ID_SMARTCHIP_S9082C
+(0x9082) for the SmartChip S9082C SDIO Wi-Fi chipset, used by the
+rtw88_8189es driver.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ include/linux/mmc/sdio_ids.h | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/include/linux/mmc/sdio_ids.h b/include/linux/mmc/sdio_ids.h
+index dfffda3d8002..3a824dc934a2 100644
+--- a/include/linux/mmc/sdio_ids.h
++++ b/include/linux/mmc/sdio_ids.h
+@@ -154,6 +154,9 @@
+ #define SDIO_DEVICE_ID_RSI_9113			0x9330
+ #define SDIO_DEVICE_ID_RSI_9116			0x9116
+ 
++#define SDIO_VENDOR_ID_SMARTCHIP		0x02e7
++#define SDIO_DEVICE_ID_SMARTCHIP_S9082C		0x9082
++
+ #define SDIO_VENDOR_ID_TI_WL1251		0x104c
+ #define SDIO_DEVICE_ID_TI_WL1251		0x9066
+ 
+-- 
+2.43.0
+

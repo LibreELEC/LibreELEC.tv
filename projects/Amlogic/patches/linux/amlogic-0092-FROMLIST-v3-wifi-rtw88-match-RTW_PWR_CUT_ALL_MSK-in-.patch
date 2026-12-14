@@ -1,0 +1,35 @@
+From f378f02a263960ed02388adb7fab8b23fbe06e61 Mon Sep 17 00:00:00 2001
+From: Alex Novak <neur-alx@agentmail.to>
+Date: Mon, 14 Dec 2026 10:46:02 +0000
+Subject: [PATCH 092/232] FROMLIST(v3): wifi: rtw88: match RTW_PWR_CUT_ALL_MSK
+ in rtw_sub_pwr_seq_parser
+
+Chips with cut_version >= 7 shift cut_version_to_mask() past u8 and yield
+cut_mask == 0, causing !(cur_cmd->cut_mask & cut_mask) to skip all
+power-sequence entries including RTW_PWR_CUT_ALL_MSK (0xff).
+
+Match RTW_PWR_CUT_ALL_MSK explicitly so power sequences run cleanly on
+chips with higher cut versions.
+
+Signed-off-by: Alex Novak <neur-alx@agentmail.to>
+---
+ drivers/net/wireless/realtek/rtw88/mac.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/mac.c b/drivers/net/wireless/realtek/rtw88/mac.c
+index eaa928bab240..13814a53fc3b 100644
+--- a/drivers/net/wireless/realtek/rtw88/mac.c
++++ b/drivers/net/wireless/realtek/rtw88/mac.c
+@@ -192,7 +192,8 @@ static int rtw_sub_pwr_seq_parser(struct rtw_dev *rtwdev, u8 intf_mask,
+ 
+ 	for (cur_cmd = cmd; cur_cmd->cmd != RTW_PWR_CMD_END; cur_cmd++) {
+ 		if (!(cur_cmd->intf_mask & intf_mask) ||
+-		    !(cur_cmd->cut_mask & cut_mask))
++		    (cur_cmd->cut_mask != RTW_PWR_CUT_ALL_MSK &&
++		     !(cur_cmd->cut_mask & cut_mask)))
+ 			continue;
+ 
+ 		switch (cur_cmd->cmd) {
+-- 
+2.43.0
+
