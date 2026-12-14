@@ -15,8 +15,3 @@ PKG_TOOLCHAIN="autotools"
 pre_configure_target() {
   CFLAGS+=" -I${SYSROOT_PREFIX}/usr/include/avahi-compat-libdns_sd"
 }
-
-post_makeinstall_target() {
-  mkdir -p ${INSTALL}/etc/shairplay
-    cp -P ../airport.key ${INSTALL}/etc/shairplay
-}
