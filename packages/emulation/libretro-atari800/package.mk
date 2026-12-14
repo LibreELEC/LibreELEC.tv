@@ -2,8 +2,8 @@
 # Copyright (C) 2020-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libretro-atari800"
-PKG_VERSION="7f3456f16109c34915d0bad7393b6c4df66c3850"
-PKG_SHA256="5c6a6880998ab547c5a1404e2230573940a4ec7cb545cde1271158da794b0e40"
+PKG_VERSION="05debffb99f6c6dd51ba5206c08614bcda280762"
+PKG_SHA256="d3e51c7489a45244527a2bcc77494fef5e32c9ee728956c2c423799c3a2c47a1"
 PKG_LICENSE="GPL-2.0-only"
 PKG_SITE="https://github.com/libretro/libretro-atari800"
 PKG_URL="https://github.com/libretro/libretro-atari800/archive/${PKG_VERSION}.tar.gz"
