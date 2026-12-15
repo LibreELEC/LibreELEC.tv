@@ -1,7 +1,7 @@
-From bdf835aff75190e32987a260be80a0bfe51fad19 Mon Sep 17 00:00:00 2001
+From 8a0a6343e9c7ff41570852a332156ae5a822ffc1 Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sun, 26 Jul 2026 14:43:03 +0100
-Subject: [PATCH 11/11] DVDVideoCodecDRMPRIME: fix timestamps of deinterlaced
+Subject: [PATCH 7/7] DVDVideoCodecDRMPRIME: fix timestamps of deinterlaced
  frames
 
 Frame rate detection failed for interlaced content deinterlaced by the bwdif
@@ -26,14 +26,14 @@ Two timestamp problems in the filter path:
 Also set the buffersrc frame_rate parameter, which deinterlacers use to derive
 their doubled output frame rate.
 ---
- .../DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp | 32 +++++++++++++++++++
- 1 file changed, 32 insertions(+)
+ .../DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp | 34 +++++++++++++++++--
+ 1 file changed, 32 insertions(+), 2 deletions(-)
 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index 666d7a80785e..b8342e3fc3a7 100644
+index b792258..5603254 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -33,6 +33,7 @@ extern "C"
+@@ -34,6 +34,7 @@ extern "C"
  #include <libavfilter/buffersrc.h>
  #include <libavutil/error.h>
  #include <libavutil/imgutils.h>
@@ -41,17 +41,21 @@ index 666d7a80785e..b8342e3fc3a7 100644
  #include <libavutil/opt.h>
  #include <libavutil/pixdesc.h>
  }
-@@ -792,6 +793,9 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
-   par->width = m_pCodecContext->width;
-   par->height = m_pCodecContext->height;
+@@ -790,10 +791,11 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+   par->width = m_pFrame->width;
+   par->height = m_pFrame->height;
    par->sample_aspect_ratio = m_pCodecContext->sample_aspect_ratio;
+-#if LIBAVFILTER_BUILD >= AV_VERSION_INT(10, 1, 100)
 +  // Deinterlacers derive their (doubled) output frame rate from the input link's
 +  // frame rate; leaving it unset makes the graph's rate metadata meaningless.
 +  par->frame_rate = m_pCodecContext->framerate;
- #if LIBAVFILTER_BUILD >= AV_VERSION_INT(10, 1, 100)
    par->color_range = m_pCodecContext->color_range;
    par->color_space = m_pCodecContext->colorspace;
-@@ -1033,6 +1037,34 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterOut()
+-#endif
+ 
+   if (pix_fmt == AV_PIX_FMT_DRM_PRIME && !m_pFrame->hw_frames_ctx)
+   {
+@@ -1032,6 +1034,34 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterOut()
      return VC_ERROR;
    }
  

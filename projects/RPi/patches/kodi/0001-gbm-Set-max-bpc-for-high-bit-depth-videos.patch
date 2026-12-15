@@ -1,14 +1,14 @@
-From 5679b97392ea6f9eefe554e3ce48b62dc98347f8 Mon Sep 17 00:00:00 2001
+From 8ac0ed06f5f0c22335100a95b7d1e935b1c20ae3 Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Fri, 3 Dec 2021 16:00:50 +0000
-Subject: [PATCH 01/11] gbm: Set max bpc for high bit depth videos
+Subject: [PATCH 1/7] gbm: Set max bpc for high bit depth videos
 
 ---
  .../HwDecRender/VideoLayerBridgeDRMPRIME.cpp      | 15 +++++++++++++++
  1 file changed, 15 insertions(+)
 
 diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/VideoLayerBridgeDRMPRIME.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/VideoLayerBridgeDRMPRIME.cpp
-index 54509e2ee584..16430fe570e0 100644
+index 54509e2..16430fe 100644
 --- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/VideoLayerBridgeDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/VideoLayerBridgeDRMPRIME.cpp
 @@ -41,6 +41,14 @@ void CVideoLayerBridgeDRMPRIME::Disable()

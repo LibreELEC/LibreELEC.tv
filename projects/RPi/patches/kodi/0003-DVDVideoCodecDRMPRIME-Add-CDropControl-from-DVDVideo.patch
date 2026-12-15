@@ -1,7 +1,7 @@
-From eb4e4817d8531b687fa5289459aab6c4fe89ff77 Mon Sep 17 00:00:00 2001
+From 836f2e313d97b433e4a758131ec2fdd97c3a4d36 Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sat, 25 Apr 2026 22:14:59 +0100
-Subject: [PATCH 04/11] DVDVideoCodecDRMPRIME: Add CDropControl from
+Subject: [PATCH 3/7] DVDVideoCodecDRMPRIME: Add CDropControl from
  DVDVideoCodecFFMPEG
 
 This avoids corrupt frames after seeks in not indexed files (e.g. ts)
@@ -18,7 +18,7 @@ This avoids corrupt frames after seeks in not indexed files (e.g. ts)
  create mode 100644 xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.h
 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt b/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
-index 07a0b78baf37..0d717033ea41 100644
+index 07a0b78..0d71703 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
 @@ -1,11 +1,13 @@
@@ -38,10 +38,10 @@ index 07a0b78baf37..0d717033ea41 100644
  if(TARGET ffmpeg::libpostproc)
    list(APPEND SOURCES DVDVideoPPFFmpeg.cpp)
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index fbb9f492a286..2c3f2c865327 100644
+index 780319f..b1ab601 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -419,6 +419,9 @@ bool CDVDVideoCodecDRMPRIME::AddData(const DemuxPacket& packet)
+@@ -420,6 +420,9 @@ bool CDVDVideoCodecDRMPRIME::AddData(const DemuxPacket& packet)
    if (!packet.pData)
      return true;
  
@@ -51,7 +51,7 @@ index fbb9f492a286..2c3f2c865327 100644
    AVPacket* avpkt = av_packet_alloc();
    if (!avpkt)
    {
-@@ -458,6 +461,12 @@ bool CDVDVideoCodecDRMPRIME::AddData(const DemuxPacket& packet)
+@@ -459,6 +462,12 @@ bool CDVDVideoCodecDRMPRIME::AddData(const DemuxPacket& packet)
        return false;
    }
  
@@ -64,7 +64,7 @@ index fbb9f492a286..2c3f2c865327 100644
    return true;
  }
  
-@@ -466,6 +475,11 @@ void CDVDVideoCodecDRMPRIME::Reset()
+@@ -467,6 +476,11 @@ void CDVDVideoCodecDRMPRIME::Reset()
    if (!m_pCodecContext)
      return;
  
@@ -76,7 +76,7 @@ index fbb9f492a286..2c3f2c865327 100644
    Drain();
  
    do
-@@ -614,6 +628,9 @@ void CDVDVideoCodecDRMPRIME::SetPictureParams(VideoPicture* pVideoPicture)
+@@ -631,6 +645,9 @@ void CDVDVideoCodecDRMPRIME::SetPictureParams(VideoPicture* pVideoPicture)
  
  CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideoPicture)
  {
@@ -86,7 +86,7 @@ index fbb9f492a286..2c3f2c865327 100644
    if (m_codecControlFlags & DVD_CODEC_CTRL_DRAIN)
      Drain();
  
-@@ -645,6 +662,39 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
+@@ -666,6 +683,39 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
    if (m_pFrame->width != piWidth || m_pFrame->height != piHeight)
      m_processInfo.SetVideoDimensions(m_pFrame->width, m_pFrame->height);
  
@@ -127,7 +127,7 @@ index fbb9f492a286..2c3f2c865327 100644
  
    if (pVideoPicture->videoBuffer)
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
-index 4c78c58df66a..1d20993272c7 100644
+index 02ed727..2655350 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
 @@ -8,6 +8,7 @@
@@ -138,8 +138,8 @@ index 4c78c58df66a..1d20993272c7 100644
  #include "cores/VideoPlayer/Buffers/VideoBuffer.h"
  #include "cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodec.h"
  #include "cores/VideoPlayer/DVDStreamInfo.h"
-@@ -49,4 +50,9 @@ protected:
-   AVFrame* m_pFrame = nullptr;
+@@ -50,4 +51,9 @@ protected:
+   AVPixelFormat m_reportedPixelFormat = AV_PIX_FMT_NONE;
    std::shared_ptr<CVideoBufferPoolDRMPRIMEFFmpeg> m_hwVideoBufferPool;
    std::shared_ptr<CVideoBufferPoolDMA> m_swVideoBufferPool;
 +  bool m_started = false;
@@ -149,10 +149,10 @@ index 4c78c58df66a..1d20993272c7 100644
 +  CDropControl m_dropCtrl;
  };
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
-index 3ea556baf1d6..6395fe26731e 100644
+index 8dd62fb..1cf216e 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
-@@ -193,61 +193,6 @@ void CVideoBufferPoolFFmpeg::Return(int id)
+@@ -195,61 +195,6 @@ void CVideoBufferPoolFFmpeg::Return(int id)
  // main class
  //------------------------------------------------------------------------------
  
@@ -215,7 +215,7 @@ index 3ea556baf1d6..6395fe26731e 100644
  {
    ICallbackHWAccel *cb = static_cast<ICallbackHWAccel*>(avctx->opaque);
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
-index 25ddff3e6d4c..ed52b3dbf986 100644
+index b84fee9..6b1e440 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
 @@ -10,6 +10,7 @@
@@ -226,9 +226,9 @@ index 25ddff3e6d4c..ed52b3dbf986 100644
  #include "cores/VideoPlayer/DVDCodecs/DVDCodecs.h"
  #include "cores/VideoPlayer/DVDStreamInfo.h"
  
-@@ -101,19 +102,5 @@ protected:
-   CDVDStreamInfo m_hints;
-   CDVDCodecOptions m_options;
+@@ -106,19 +107,5 @@ protected:
+   bool m_exportDoviRpu = false;
+   std::map<int64_t, std::vector<uint8_t>> m_av1DoviRpus; // by packet pts
  
 -  struct CDropControl
 -  {
@@ -249,7 +249,7 @@ index 25ddff3e6d4c..ed52b3dbf986 100644
  };
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.cpp
 new file mode 100644
-index 000000000000..c9f81c117dfc
+index 0000000..c9f81c1
 --- /dev/null
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.cpp
 @@ -0,0 +1,72 @@
@@ -327,7 +327,7 @@ index 000000000000..c9f81c117dfc
 +}
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.h
 new file mode 100644
-index 000000000000..5cf7f3a9d627
+index 0000000..5cf7f3a
 --- /dev/null
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DropControl.h
 @@ -0,0 +1,28 @@
