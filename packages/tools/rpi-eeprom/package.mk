@@ -33,6 +33,10 @@ makeinstall_target() {
         mkdir -p ${DESTDIR}/${_basedir}
           cp -PRv ${_dir}/recovery.bin ${DESTDIR}/${_basedir}
 
+          if [ -f "${_dir}/recovery.dat" ]; then
+            cp -PRv ${_dir}/recovery.dat ${DESTDIR}/${_basedir}
+          fi
+
           # Bootloader SPI
           PKG_FW_FILE="$(ls -1 /${_dir}/pieeprom-* 2>/dev/null | tail -1)"
           [ -n "${PKG_FW_FILE}" ] && cp -PRv "${PKG_FW_FILE}" ${DESTDIR}/${_basedir}

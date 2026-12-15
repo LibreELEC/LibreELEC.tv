@@ -23,8 +23,8 @@ case "${LINUX}" in
     PKG_PATCH_DIRS="default dvb"
     ;;
   raspberrypi)
-    PKG_VERSION="c9052a63bb0e133439573d6eb78cfa98c36f19bf" # 6.18.66
-    PKG_SHA256="309a8ef6e3ba54b970bf9df0687536ff0b035a65fc705a250d08ccf8eabef0a8"
+    PKG_VERSION="18d057d3b1e6acb317a46c2500ed17eae2edb478" # 6.18.68
+    PKG_SHA256="7c48b3a4b9aab33e78ff19e2fbde0cfc9a363649dab5988fa38bb543c1879b7f"
     PKG_URL="https://github.com/raspberrypi/linux/archive/${PKG_VERSION}.tar.gz"
     PKG_SOURCE_NAME="linux-${LINUX}-${PKG_VERSION}.tar.gz"
     PKG_PATCH_DIRS="raspberrypi"
