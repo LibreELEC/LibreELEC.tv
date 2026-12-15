@@ -1,7 +1,7 @@
-From 106b0b3f9a31e5c6f45aec56d7be226c8b755564 Mon Sep 17 00:00:00 2001
+From 06affbe52955cc5b295a57eaeda245533cec3537 Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sun, 21 Dec 2025 16:28:14 +0000
-Subject: [PATCH 09/11] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
+Subject: [PATCH 6/7] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
 
 ---
  addons/resource.language.en_gb/resources/strings.po  | 11 +++++++++++
@@ -11,10 +11,10 @@ Subject: [PATCH 09/11] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
  4 files changed, 34 insertions(+)
 
 diff --git a/addons/resource.language.en_gb/resources/strings.po b/addons/resource.language.en_gb/resources/strings.po
-index 77a0d2d98419..2ac6797c3951 100644
+index 3a51c81..505b318 100644
 --- a/addons/resource.language.en_gb/resources/strings.po
 +++ b/addons/resource.language.en_gb/resources/strings.po
-@@ -7564,6 +7564,11 @@ msgctxt "#13438"
+@@ -7576,6 +7576,11 @@ msgctxt "#13438"
  msgid "Allow hardware acceleration with DRM PRIME"
  msgstr ""
  
@@ -26,13 +26,13 @@ index 77a0d2d98419..2ac6797c3951 100644
  #: system/settings/settings.xml
  msgctxt "#13439"
  msgid "Allow hardware acceleration - MediaCodec"
-@@ -20236,6 +20241,12 @@ msgctxt "#36172"
+@@ -20846,6 +20851,12 @@ msgctxt "#36172"
  msgid "Enable PRIME decoding of video files"
  msgstr ""
  
 +#. Description of setting with label #13500 "Allow hardware deinterlace - PRIME"
 +#: system/settings/settings.xml
-+msgctxt "#36290"
++msgctxt "#36922"
 +msgid "Enable PRIME hardware deinterlace of video files"
 +msgstr ""
 +
@@ -40,14 +40,14 @@ index 77a0d2d98419..2ac6797c3951 100644
  #: system/settings/settings.xml
  msgctxt "#36173"
 diff --git a/system/settings/linux.xml b/system/settings/linux.xml
-index 9c7b440f79b8..7a2c4e94baf6 100644
+index 8fed403..84b73c9 100644
 --- a/system/settings/linux.xml
 +++ b/system/settings/linux.xml
 @@ -192,6 +192,18 @@
            <default>true</default>
            <control type="toggle" />
          </setting>
-+        <setting id="videoplayer.primeallowhwdeinterlace" type="boolean" parent="videoplayer.useprimedecoder" label="13500" help="36290">
++        <setting id="videoplayer.primeallowhwdeinterlace" type="boolean" parent="videoplayer.useprimedecoder" label="13500" help="36922">
 +          <requirement>HAS_GLES</requirement>
 +          <visible>false</visible>
 +          <dependencies>
@@ -63,20 +63,20 @@ index 9c7b440f79b8..7a2c4e94baf6 100644
            <requirement>HAS_GLES</requirement>
            <visible>false</visible>
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index 6b859a576416..e4a2b5d1293d 100644
+index e167353..b792258 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -41,6 +41,7 @@ namespace
+@@ -42,6 +42,7 @@ namespace
  {
  
  constexpr const char* SETTING_VIDEOPLAYER_USEPRIMEDECODERFORHW{"videoplayer.useprimedecoderforhw"};
 +constexpr const char* SETTING_VIDEOPLAYER_ALLOWHWDEINTERLACE{"videoplayer.primeallowhwdeinterlace"};
  
- static void ReleaseBuffer(void* opaque, uint8_t* data)
- {
-@@ -149,6 +150,15 @@ void CDVDVideoCodecDRMPRIME::Register()
+ const std::string DEINT_FILTER_HW{"deinterlace_v4l2m2m"};
+ const std::string DEINT_FILTER_SW{"bwdif=1:-1:1"};
+@@ -156,6 +157,15 @@ void CDVDVideoCodecDRMPRIME::Register()
  
-   setting->SetVisible(true);
+   setting->SetVisible(visible);
  
 +  setting = settings->GetSetting(SETTING_VIDEOPLAYER_ALLOWHWDEINTERLACE);
 +  if (!setting)
@@ -91,10 +91,10 @@ index 6b859a576416..e4a2b5d1293d 100644
  }
  
 diff --git a/xbmc/settings/Settings.h b/xbmc/settings/Settings.h
-index b90105373913..24f2d3b51b5a 100644
+index 9524c12..44d55d7 100644
 --- a/xbmc/settings/Settings.h
 +++ b/xbmc/settings/Settings.h
-@@ -127,6 +127,7 @@ public:
+@@ -128,6 +128,7 @@ public:
    static constexpr auto SETTING_VIDEOPLAYER_USEMEDIACODECSURFACE =
        "videoplayer.usemediacodecsurface";
    static constexpr auto SETTING_VIDEOPLAYER_USEDECODERFILTER = "videoplayer.usedecoderfilter";
