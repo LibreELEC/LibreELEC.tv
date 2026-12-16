@@ -1,0 +1,198 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:42:19 +0100
+Subject: [PATCH 235/236] media: amlogic: amvdec: end H.264 sessions whose
+ firmware went silent
+
+An H.264 picture whose firmware stops interrupting never finishes its
+job: no later job can run and only the job watch notices.
+
+Give every fed picture a deadline that each firmware interrupt pushes
+back, so only 500 ms of complete silence mid-picture trips it. The
+picture's verdict and the deadline claim it with an atomic token. On
+expiry the mailbox is masked and the IRQ handlers are synchronized before
+the session is failed as every other H.264 picture failure does. The
+deadline is disarmed by every abort path and cancelled before VDEC_1 is
+stopped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../platform/amlogic/amvdec/codec_h264.c      | 85 ++++++++++++++++++-
+ 1 file changed, 84 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_h264.c b/drivers/media/platform/amlogic/amvdec/codec_h264.c
+index cb924bd78..f3987b811 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_h264.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_h264.c
+@@ -8,6 +8,8 @@
+ 
+ #include <linux/delay.h>
+ #include <linux/dma-mapping.h>
++#include <linux/interrupt.h>
++#include <linux/workqueue.h>
+ #include <media/v4l2-mem2mem.h>
+ #include <media/videobuf2-dma-contig.h>
+ #include <media/v4l2-h264.h>
+@@ -29,6 +31,9 @@
+ 
+ #define DCAC_READ_MARGIN	SZ_64K
+ 
++/* Longest firmware silence tolerated while a picture is in flight. */
++#define H264_PICTURE_TIMEOUT_MS	500
++
+ #define MC_OFFSET_HEADER	0x0000
+ #define MC_OFFSET_DATA		0x1000
+ #define MC_OFFSET_MMCO		0x2000
+@@ -216,8 +221,18 @@ struct codec_h264 {
+ 
+ 	u32 mb_width;
+ 	u32 mb_height;
++
++	/*
++	 * Set while the firmware owes the picture an interrupt.  The picture's
++	 * verdict and the deadline race for it; the loser does nothing.
++	 */
++	struct amvdec_session *sess;
++	atomic_t watch;
++	struct delayed_work watch_work;
+ };
+ 
++static void codec_h264_watch_timeout(struct work_struct *work);
++
+ static u16 codec_h264_multi_lmem_word(const struct codec_h264 *h264, u32 i)
+ {
+ 	const u16 *lmem = h264->lmem_vaddr;
+@@ -842,13 +857,31 @@ static void codec_h264_multi_stop_processor(struct amvdec_session *sess,
+ 		 meson_amvdec_read_dos(core, VIFF_BIT_CNT));
+ }
+ 
++/* The picture in flight is given up: no deadline may act on it. */
++static void codec_h264_watch_disarm(struct codec_h264 *h264)
++{
++	atomic_set(&h264->watch, 0);
++	cancel_delayed_work(&h264->watch_work);
++}
++
+ static void codec_h264_job_abort(struct amvdec_session *sess)
+ {
++	struct codec_h264 *h264 = sess->priv;
++
++	if (h264)
++		codec_h264_watch_disarm(h264);
+ 	codec_h264_multi_stop_processor(sess, "timeout");
+ }
+ 
+ static void codec_h264_pre_stop(struct amvdec_session *sess)
+ {
++	struct codec_h264 *h264 = sess->priv;
++
++	/* Before VDEC_1 is stopped: no deadline may touch the core after this. */
++	if (h264) {
++		atomic_set(&h264->watch, 0);
++		cancel_delayed_work_sync(&h264->watch_work);
++	}
+ 	codec_h264_multi_stop_processor(sess, "stop");
+ }
+ 
+@@ -857,8 +890,10 @@ static void codec_h264_multi_abort(struct amvdec_session *sess)
+ 	struct codec_h264 *h264 = sess->priv;
+ 	unsigned long flags;
+ 
+-	if (h264)
++	if (h264) {
++		codec_h264_watch_disarm(h264);
+ 		codec_h264_multi_stop_processor(sess, "abort");
++	}
+ 
+ 	if (h264->multi_field_picture) {
+ 		spin_lock_irqsave(&h264->multi_field_lock, flags);
+@@ -874,6 +909,35 @@ static void codec_h264_multi_abort(struct amvdec_session *sess)
+ 	meson_amvdec_abort(sess);
+ }
+ 
++/*
++ * The firmware went silent on a picture: without this the job never
++ * finishes.  Fail the session, as every other H.264 picture failure does.
++ */
++static void codec_h264_watch_timeout(struct work_struct *work)
++{
++	struct codec_h264 *h264 = container_of(to_delayed_work(work),
++					       struct codec_h264, watch_work);
++	struct amvdec_session *sess = h264->sess;
++	struct amvdec_core *core = sess->core;
++
++	if (!atomic_xchg(&h264->watch, 0))
++		return;
++	dev_err(core->dev_dec,
++		"h264 multi: picture %u timed out: status=%#x level=%#x bitcnt=%#x mby_mbx=%#x started=%d\n",
++		h264->multi_pic_count, meson_amvdec_read_dos(core, DPB_STATUS_REG),
++		meson_amvdec_read_dos(core, VLD_MEM_VIFIFO_LEVEL),
++		meson_amvdec_read_dos(core, VIFF_BIT_CNT),
++		meson_amvdec_read_dos(core, H264_MBY_MBX),
++		h264->multi_pic_started);
++	meson_amvdec_trace_dump(sess, "h264 timeout");
++	/* Let a handler already running finish, and no new one start. */
++	meson_amvdec_write_dos(core, ASSIST_MBOX1_MASK, 0);
++	synchronize_irq(core->irq);
++	if (core->irq_mbox0 > 0)
++		synchronize_irq(core->irq_mbox0);
++	codec_h264_multi_abort(sess);
++}
++
+ static bool codec_h264_multi_field_claim(struct codec_h264 *h264, bool have_buffers)
+ {
+ 	unsigned long flags;
+@@ -1626,6 +1690,9 @@ static int codec_h264_stop(struct amvdec_session *sess)
+ 	struct amvdec_core *core = sess->core;
+ 	unsigned int i;
+ 
++	atomic_set(&h264->watch, 0);
++	cancel_delayed_work_sync(&h264->watch_work);
++
+ 	/* Return the active OUTPUT buffer owned by the codec before vb2 teardown. */
+ 	if (h264->multi_src_vbuf) {
+ 		h264->multi_slice_data = NULL;
+@@ -1682,6 +1749,8 @@ static int codec_h264_load_firmware(struct amvdec_session *sess,
+ 		return -ENOMEM;
+ 
+ 	spin_lock_init(&h264->multi_field_lock);
++	h264->sess = sess;
++	INIT_DELAYED_WORK(&h264->watch_work, codec_h264_watch_timeout);
+ 	if (!data)
+ 		goto done;
+ 
+@@ -1779,6 +1848,10 @@ static irqreturn_t codec_h264_threaded_isr(struct amvdec_session *sess)
+ 
+ 		status = meson_amvdec_read_dos(core, DPB_STATUS_REG);
+ 		meson_amvdec_trace(sess, AMVDEC_TR_IRQ, status, level, bit_count);
++		/* The firmware is alive: push the picture's deadline. */
++		if (atomic_read(&h264->watch))
++			mod_delayed_work(system_dfl_wq, &h264->watch_work,
++					 msecs_to_jiffies(H264_PICTURE_TIMEOUT_MS));
+ 		dev_dbg(core->dev,
+ 			"H264 multi status: time_ns=%llu irq=%u status=%#04x level=%#x wp=%#x rp=%#x bits=%#x\n",
+ 			 (unsigned long long)ktime_get_ns(),
+@@ -1846,6 +1919,13 @@ static irqreturn_t codec_h264_threaded_isr(struct amvdec_session *sess)
+ 		} else if (status == H264_PIC_DATA_DONE) {
+ 			u32 mby_mbx = meson_amvdec_read_dos(core, H264_MBY_MBX);
+ 
++			/* The verdict on a started picture: claim it from the deadline. */
++			if (h264->multi_pic_started) {
++				if (!atomic_xchg(&h264->watch, 0))
++					return IRQ_HANDLED;
++				cancel_delayed_work(&h264->watch_work);
++			}
++
+ 			meson_amvdec_trace(sess, AMVDEC_TR_DONE, status,
+ 				     h264->multi_pic_vb2_idx, mby_mbx);
+ 			u32 decoded_mbs = ((mby_mbx & 0xff) + 1) *
+@@ -2321,6 +2401,9 @@ int meson_amvdec_codec_h264_multi_feed_buffer(struct amvdec_session *sess,
+ 	meson_amvdec_read_dos(core, DOS_SW_RESET0);
+ 	meson_amvdec_read_dos(core, DOS_SW_RESET0);
+ 	meson_amvdec_read_dos(core, DOS_SW_RESET0);
++	atomic_set(&h264->watch, 1);
++	mod_delayed_work(system_dfl_wq, &h264->watch_work,
++			 msecs_to_jiffies(H264_PICTURE_TIMEOUT_MS));
+ 	meson_amvdec_write_dos(core, MPSR, 1);
+ 
+ 	h264->multi_pic_started = false;

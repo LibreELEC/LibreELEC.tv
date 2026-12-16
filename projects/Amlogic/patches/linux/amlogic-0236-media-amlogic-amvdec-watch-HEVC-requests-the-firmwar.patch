@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 04:59:35 +0100
+Subject: [PATCH 236/236] media: amlogic: amvdec: watch HEVC requests the
+ firmware never starts
+
+The HEVC stall watchdog is armed when a slice is kicked or a parked
+request is resumed, and the interrupt disarms it. Two waits escaped it:
+
+- the first request of a session (or after a stream restart), which the
+  firmware searches before reporting any slice header, and
+- a request whose input the firmware searched to the end without
+  finding a decodable slice: it raises HEVC_SEARCH_BUFEMPTY or
+  HEVC_DECODE_BUFEMPTY, the interrupt disarms the watchdog and the
+  handler only waits for more input, which a request never brings.
+
+A heavily corrupted stream then held the session until userspace gave
+up: every later request timed out in userspace after 2 s.
+
+Arm the watchdog for the first request when its input is released and
+again after an empty-buffer report. The watchdog already tells
+starvation (no input queued) from a stall, so waiting for input that is
+still to come is unaffected.
+
+Seen on the S912 (GXM) with a stream that has noise in every packet: the
+firmware stalled at status 0x22 on the first request. With this change
+the session is aborted about 230 ms after the stall and userspace can
+restart it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/media/platform/amlogic/amvdec/codec_hevc.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_hevc.c b/drivers/media/platform/amlogic/amvdec/codec_hevc.c
+index 007356fc0..9d388d2b2 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_hevc.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_hevc.c
+@@ -2193,6 +2193,13 @@ void meson_amvdec_codec_hevc_request_input_ready(struct amvdec_session *sess, u6
+ 				ts, end, atomic_read(&sess->esparser_queued_bufs));
+ 			codec_hevc_stall_arm(hevc);
+ 		}
++	} else if (!hevc->request_parked && !hevc->request_failed) {
++		/*
++		 * The first request of the session, or of a restarted stream:
++		 * the firmware searches it with no slice header reported yet,
++		 * and may never report one.
++		 */
++		codec_hevc_stall_arm(hevc);
+ 	}
+ 	mutex_unlock(&hevc->lock);
+ }
+@@ -2269,6 +2276,12 @@ static irqreturn_t codec_hevc_threaded_isr(struct amvdec_session *sess)
+ 			"input starved status=%x queued=%d; waiting\n",
+ 			dec_status,
+ 			atomic_read(&sess->esparser_queued_bufs));
++		/*
++		 * Still owed a verdict.  The interrupt disarmed the watchdog,
++		 * which tells starvation (no input queued) from a request whose
++		 * input the firmware searched to the end without a picture.
++		 */
++		codec_hevc_stall_arm(hevc);
+ 		goto unlock;
+ 	}
+ 	/*
