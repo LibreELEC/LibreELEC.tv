@@ -1,0 +1,332 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 04:17:37 +0100
+Subject: [PATCH] avcodec/v4l2_request: restart streaming after a driver
+ failure
+
+A V4L2 driver that gives up on a decoding session, e.g. after its
+firmware hung, fails its queues: QBUF, DQBUF and request queueing then
+return EIO until streaming stops. Decoding could not continue and the
+application saw an error for every following picture.
+
+Note EIO, stop and start streaming before the next picture, and report
+the pictures taken back undecoded as decode errors. The driver holds no
+reference picture afterwards: H.264, HEVC and VP9 skip pictures until a
+random access point (IDR or recovery point I picture, IRAP, key frame)
+and then the leading pictures that reference pictures before it (H.264
+pictures with a lower POC, HEVC RASL pictures). Skipped pictures are not
+sent to the driver and their frames are discarded. At most three
+restarts follow each other without a picture decoded without error.
+---
+ libavcodec/v4l2_request.c      | 123 +++++++++++++++++++++++++++++++--
+ libavcodec/v4l2_request.h      |  25 +++++++
+ libavcodec/v4l2_request_h264.c |  20 ++++++
+ libavcodec/v4l2_request_hevc.c |   5 ++
+ libavcodec/v4l2_request_vp9.c  |   3 +
+ 5 files changed, 170 insertions(+), 6 deletions(-)
+
+diff --git a/libavcodec/v4l2_request.c b/libavcodec/v4l2_request.c
+index a550374..421073c 100644
+--- a/libavcodec/v4l2_request.c
++++ b/libavcodec/v4l2_request.c
+@@ -139,9 +139,12 @@ static int v4l2_request_queue_buffer(V4L2RequestContext *ctx,
+         buffer->m.planes = planes;
+     }
+ 
+-    // Queue the buffer
+-    if (ioctl(ctx->fctxi->video_fd, VIDIOC_QBUF, buffer) < 0)
++    // Queue the buffer, EIO means the driver failed its queues
++    if (ioctl(ctx->fctxi->video_fd, VIDIOC_QBUF, buffer) < 0) {
++        if (errno == EIO)
++            ctx->failed = true;
+         return AVERROR(errno);
++    }
+ 
+     // Mark the buffer as queued
+     if (V4L2_TYPE_IS_OUTPUT(buffer->type))
+@@ -200,9 +203,12 @@ static int v4l2_request_dequeue_buffer(V4L2RequestContext *ctx,
+         buffer.m.planes = planes;
+     }
+ 
+-    // Dequeue next completed buffer
+-    if (ioctl(ctx->fctxi->video_fd, VIDIOC_DQBUF, &buffer) < 0)
++    // Dequeue next completed buffer, EIO means the driver failed its queues
++    if (ioctl(ctx->fctxi->video_fd, VIDIOC_DQBUF, &buffer) < 0) {
++        if (errno == EIO)
++            ctx->failed = true;
+         return AVERROR(errno);
++    }
+ 
+     // Mark the buffer as dequeued
+     if (V4L2_TYPE_IS_OUTPUT(buffer.type))
+@@ -257,8 +263,12 @@ static int v4l2_request_wait_on_capture(V4L2RequestContext *ctx, uint32_t index,
+             goto fail;
+     }
+ 
+-    if (decode_error)
++    if (decode_error) {
+         *decode_error = !!(ctx->capture_error & (UINT64_C(1) << index));
++        // A picture decoded without error ends a series of restarts
++        if (!*decode_error)
++            ctx->restarts = 0;
++    }
+     ff_mutex_unlock(&ctx->mutex);
+     return 0;
+ 
+@@ -377,6 +387,10 @@ static int v4l2_request_queue_decode(AVCodecContext *avctx,
+     uint32_t flags;
+     int ret;
+ 
++    // A skipped picture is not sent to the driver
++    if (pic->skip)
++        return 0;
++
+     if (first_slice) {
+         /*
+          * Wait on dequeue of the target CAPTURE buffer. Otherwise V4L2 decoder
+@@ -465,6 +479,8 @@ static int v4l2_request_queue_decode(AVCodecContext *avctx,
+     // Queue current request
+     ret = ioctl(pic->output->request_fd, MEDIA_REQUEST_IOC_QUEUE);
+     if (ret < 0) {
++        if (errno == EIO)
++            ctx->failed = true;
+         ret = AVERROR(errno);
+         av_log(ctx, AV_LOG_ERROR, "Failed to queue request object %d: %s (%d)\n",
+                pic->output->request_fd, strerror(errno), errno);
+@@ -529,6 +545,89 @@ static int v4l2_request_post_process(void *logctx, AVFrame *frame)
+     return 0;
+ }
+ 
++#define V4L2_REQUEST_MAX_RESTARTS 3
++
++/*
++ * A driver that gives up on a decoding session fails its queues: V4L2 then
++ * returns EIO until streaming stops. Stopping and starting streaming gives
++ * a new session. Called with the mutex held.
++ */
++static int v4l2_request_restart(V4L2RequestContext *ctx)
++{
++    enum v4l2_buf_type types[] = {
++        ctx->fctxi->output.format.type,
++        ctx->fctxi->capture.format.type,
++    };
++
++    if (ctx->restarts >= V4L2_REQUEST_MAX_RESTARTS)
++        return AVERROR(EIO);
++
++    ctx->restarts++;
++    av_log(ctx, AV_LOG_WARNING, "Driver failed, restarting streaming (%d of %d)\n",
++           ctx->restarts, V4L2_REQUEST_MAX_RESTARTS);
++
++    for (int i = 0; i < FF_ARRAY_ELEMS(types); i++) {
++        if (ioctl(ctx->fctxi->video_fd, VIDIOC_STREAMOFF, &types[i]) < 0) {
++            int ret = AVERROR(errno);
++            av_log(ctx, AV_LOG_ERROR, "Failed to stop streaming: %s\n",
++                   av_err2str(ret));
++            return ret;
++        }
++    }
++
++    /*
++     * Stopping streaming returned the queued buffers and completed the
++     * queued requests, which are reinitialized before reuse as usual.
++     * Pictures taken back undecoded are reported as decode errors.
++     */
++    ctx->capture_error |= ctx->queued_capture;
++    ctx->queued_capture = 0;
++    ctx->queued_output = 0;
++    ctx->queued_request = 0;
++
++    for (int i = 0; i < FF_ARRAY_ELEMS(types); i++) {
++        if (ioctl(ctx->fctxi->video_fd, VIDIOC_STREAMON, &types[i]) < 0) {
++            int ret = AVERROR(errno);
++            av_log(ctx, AV_LOG_ERROR, "Failed to start streaming: %s\n",
++                   av_err2str(ret));
++            return ret;
++        }
++    }
++
++    ctx->failed = false;
++    ctx->restarted = true;
++    ctx->resumed = false;
++    return 0;
++}
++
++void ff_v4l2_request_resume(AVCodecContext *avctx,
++                            V4L2RequestPictureContext *pic,
++                            AVFrame *frame, bool keyframe, bool leading)
++{
++    V4L2RequestContext *ctx = v4l2_request_context(avctx);
++
++    // The second field of a picture follows its first field
++    if (pic->resume_checked)
++        return;
++    pic->resume_checked = true;
++
++    ff_mutex_lock(&ctx->mutex);
++
++    if (keyframe) {
++        if (ctx->restarted)
++            av_log(ctx, AV_LOG_INFO, "Resuming decoding after a restart\n");
++        ctx->resumed = ctx->restarted;
++        ctx->restarted = false;
++    }
++
++    if (ctx->restarted || (ctx->resumed && leading)) {
++        pic->skip = true;
++        frame->flags |= AV_FRAME_FLAG_DISCARD;
++    }
++
++    ff_mutex_unlock(&ctx->mutex);
++}
++
+ int ff_v4l2_request_reset_picture(AVCodecContext *avctx, V4L2RequestPictureContext *pic)
+ {
+     V4L2RequestContext *ctx = v4l2_request_context(avctx);
+@@ -548,7 +647,19 @@ int ff_v4l2_request_start_frame(AVCodecContext *avctx,
+     V4L2RequestContext *ctx = v4l2_request_context(avctx);
+     uint32_t index = v4l2_request_frameindex(frame);
+     FrameDecodeData *fdd = frame->private_ref;
+-    int ret;
++    int ret = 0;
++
++    // Look for a driver failure, then restart streaming before this picture
++    ff_mutex_lock(&ctx->mutex);
++    if (ctx->queued_output)
++        v4l2_request_dequeue_completed_buffers(ctx, ctx->fctxi->output.format.type);
++    if (ctx->queued_capture)
++        v4l2_request_dequeue_completed_buffers(ctx, ctx->fctxi->capture.format.type);
++    if (ctx->failed)
++        ret = v4l2_request_restart(ctx);
++    ff_mutex_unlock(&ctx->mutex);
++    if (ret < 0)
++        return ret;
+ 
+     // Get next OUTPUT buffer from circular queue
+     ret = ff_v4l2_request_reset_picture(avctx, pic);
+diff --git a/libavcodec/v4l2_request.h b/libavcodec/v4l2_request.h
+index 135a458..fdcacf0 100644
+--- a/libavcodec/v4l2_request.h
++++ b/libavcodec/v4l2_request.h
+@@ -53,11 +53,23 @@ typedef struct V4L2RequestContext {
+     uint64_t capture_error;
+     struct v4l2_ext_control *init_controls;
+     int nb_init_controls;
++    // The driver failed its queues: restart streaming before the next picture
++    bool failed;
++    // Streaming was restarted: skip pictures until a random access point
++    bool restarted;
++    // Decoding resumed at a random access point: skip its leading pictures
++    bool resumed;
++    // Restarts since the last picture decoded without error
++    int restarts;
+ } V4L2RequestContext;
+ 
+ typedef struct V4L2RequestPictureContext {
+     V4L2RequestOutputBuffer *output;
+     uint32_t capture_index;
++    // Checked by ff_v4l2_request_resume(), for a frame or its first field
++    bool resume_checked;
++    // Not sent to the driver, the frame is discarded
++    bool skip;
+ } V4L2RequestPictureContext;
+ 
+ uint64_t ff_v4l2_request_get_capture_timestamp(AVFrame *frame);
+@@ -84,6 +96,19 @@ int ff_v4l2_request_decode_frame(AVCodecContext *avctx,
+                                  V4L2RequestPictureContext *pic,
+                                  struct v4l2_ext_control *control, int count);
+ 
++/**
++ * After a streaming restart the driver holds no reference picture. Skip
++ * pictures until a random access point, then the leading pictures that
++ * reference pictures before it. Call after ff_v4l2_request_start_frame().
++ *
++ * @param keyframe the picture is a random access point
++ * @param leading  the picture may reference pictures before the last
++ *                 random access point
++ */
++void ff_v4l2_request_resume(AVCodecContext *avctx,
++                            V4L2RequestPictureContext *pic,
++                            AVFrame *frame, bool keyframe, bool leading);
++
+ int ff_v4l2_request_reset_picture(AVCodecContext *avctx,
+                                   V4L2RequestPictureContext *pic);
+ 
+diff --git a/libavcodec/v4l2_request_h264.c b/libavcodec/v4l2_request_h264.c
+index 5abf631..f7df587 100644
+--- a/libavcodec/v4l2_request_h264.c
++++ b/libavcodec/v4l2_request_h264.c
+@@ -28,6 +28,8 @@ typedef struct V4L2RequestContextH264 {
+     V4L2RequestContext base;
+     enum v4l2_stateless_h264_decode_mode decode_mode;
+     enum v4l2_stateless_h264_start_code start_code;
++    // POC of the last random access point, leading pictures have a lower one
++    int rap_poc;
+ } V4L2RequestContextH264;
+ 
+ typedef struct V4L2RequestControlsH264 {
+@@ -235,13 +237,31 @@ static int v4l2_request_h264_start_frame(AVCodecContext *avctx,
+     const PPS *pps = h->ps.pps;
+     const SPS *sps = h->ps.sps;
+     const H264SliceContext *sl = &h->slice_ctx[0];
++    V4L2RequestContextH264 *ctx = avctx->internal->hwaccel_priv_data;
+     V4L2RequestControlsH264 *controls = h->cur_pic_ptr->hwaccel_picture_private;
++    bool keyframe = false;
+     int ret;
+ 
+     ret = ff_v4l2_request_start_frame(avctx, &controls->pic, h->cur_pic_ptr->f);
+     if (ret)
+         return ret;
+ 
++    /*
++     * Random access points are IDR pictures and I pictures at a recovery
++     * point. The leading pictures of the latter may reference pictures
++     * before it.
++     */
++    if (h->picture_idr) {
++        keyframe = true;
++        ctx->rap_poc = INT_MIN;
++    } else if (sl->slice_type_nos == AV_PICTURE_TYPE_I &&
++               h->cur_pic_ptr->sei_recovery_frame_cnt == 0) {
++        keyframe = true;
++        ctx->rap_poc = h->cur_pic_ptr->poc;
++    }
++    ff_v4l2_request_resume(avctx, &controls->pic, h->cur_pic_ptr->f, keyframe,
++                           h->cur_pic_ptr->poc < ctx->rap_poc);
++
+     fill_sps(&controls->sps, h);
+     fill_pps(&controls->pps, h);
+ 
+diff --git a/libavcodec/v4l2_request_hevc.c b/libavcodec/v4l2_request_hevc.c
+index 56694cc..78fd403 100644
+--- a/libavcodec/v4l2_request_hevc.c
++++ b/libavcodec/v4l2_request_hevc.c
+@@ -424,6 +424,11 @@ static int v4l2_request_hevc_start_frame(AVCodecContext *avctx,
+     if (ret)
+         return ret;
+ 
++    // RASL pictures reference pictures before their IRAP picture
++    ff_v4l2_request_resume(avctx, &controls->pic, h->cur_frame->f, IS_IRAP(h),
++                           h->nal_unit_type == HEVC_NAL_RASL_N ||
++                           h->nal_unit_type == HEVC_NAL_RASL_R);
++
+     fill_sps(&controls->sps, h);
+     if (ctx->has_ext_sps_rps) {
+         if (sps->nb_st_rps)
+diff --git a/libavcodec/v4l2_request_vp9.c b/libavcodec/v4l2_request_vp9.c
+index e93937d..5ce23f5 100644
+--- a/libavcodec/v4l2_request_vp9.c
++++ b/libavcodec/v4l2_request_vp9.c
+@@ -422,6 +422,9 @@ static int v4l2_request_vp9_start_frame(AVCodecContext *avctx,
+     if (ret)
+         return ret;
+ 
++    // A key frame refreshes every reference, an intra-only frame only some
++    ff_v4l2_request_resume(avctx, &controls->pic, f->tf.f, h->h.keyframe, false);
++
+     fill_frame(&controls->frame, avctx);
+ 
+     if (ctx->has_compressed_hdr)
+-- 
+2.56.1
+
