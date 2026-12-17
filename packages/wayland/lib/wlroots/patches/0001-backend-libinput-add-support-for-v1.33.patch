@@ -1,0 +1,55 @@
+From 34faf7a8f48513729856b505324b9dcefc5247c9 Mon Sep 17 00:00:00 2001
+From: Scott Moreau <oreaus@gmail.com>
+Date: Wed, 16 Dec 2026 03:40:51 -0700
+Subject: [PATCH] backend/libinput: add support for v1.33
+
+---
+ backend/libinput/meson.build   | 4 ++++
+ backend/libinput/switch.c      | 6 ++++++
+ include/wlr/types/wlr_switch.h | 1 +
+ 3 files changed, 11 insertions(+)
+
+diff --git a/backend/libinput/meson.build b/backend/libinput/meson.build
+index 091b0e0eb00b..569ec4cce507 100644
+--- a/backend/libinput/meson.build
++++ b/backend/libinput/meson.build
+@@ -33,3 +33,7 @@ internal_config.set10(
+ 	'HAVE_LIBINPUT_SWITCH_KEYPAD_SLIDE',
+ 	libinput.version().version_compare('>=1.30.901')
+ )
++internal_config.set10(
++	'HAVE_LIBINPUT_SWITCH_CAMERA_LENS_COVER',
++	libinput.version().version_compare('>=1.33.0')
++)
+diff --git a/backend/libinput/switch.c b/backend/libinput/switch.c
+index 2055d88f511d..5b3747566bc4 100644
+--- a/backend/libinput/switch.c
++++ b/backend/libinput/switch.c
+@@ -37,6 +37,12 @@ static bool switch_type_from_libinput(enum libinput_switch type, enum wlr_switch
+ 		*out = WLR_SWITCH_TYPE_KEYPAD_SLIDE;
+ 		return true;
+ #endif
++#if HAVE_LIBINPUT_SWITCH_CAMERA_LENS_COVER
++	case LIBINPUT_SWITCH_CAMERA_LENS_COVER:
++		*out = WLR_SWITCH_TYPE_CAMERA_LENS_COVER;
++		return true;
++#endif
++
+ 	}
+ 	return false;
+ }
+diff --git a/include/wlr/types/wlr_switch.h b/include/wlr/types/wlr_switch.h
+index 2b9e91266e55..0d4c548891c0 100644
+--- a/include/wlr/types/wlr_switch.h
++++ b/include/wlr/types/wlr_switch.h
+@@ -37,6 +37,7 @@ enum wlr_switch_type {
+ 	WLR_SWITCH_TYPE_LID,
+ 	WLR_SWITCH_TYPE_TABLET_MODE,
+ 	WLR_SWITCH_TYPE_KEYPAD_SLIDE,
++	WLR_SWITCH_TYPE_CAMERA_LENS_COVER,
+ };
+ 
+ enum wlr_switch_state {
+-- 
+2.55.0.windows.5
+
