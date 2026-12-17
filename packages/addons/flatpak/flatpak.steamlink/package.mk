@@ -3,7 +3,7 @@
 
 PKG_NAME="flatpak.steamlink"
 PKG_VERSION="0"
-PKG_REV="1"
+PKG_REV="2"
 PKG_ARCH="x86_64"
 PKG_LICENSE="LicenseRef-nonfree"
 PKG_SITE="https://store.steampowered.com/steamlink/about/"
@@ -21,6 +21,7 @@ PKG_ADDON_REQUIRES="tools.flatpak:0.0.0"
 
 PKG_IS_FLATPAK_ADDON="yes"
 PKG_FLATPAK_APPID="com.valvesoftware.SteamLink"
+PKG_FLATPAK_AUDIO_SETTINGS="yes"
 
 addon() {
   :
