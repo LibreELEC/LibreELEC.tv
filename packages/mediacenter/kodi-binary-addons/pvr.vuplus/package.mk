@@ -3,9 +3,9 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.vuplus"
-PKG_VERSION="22.3.7-Piers"
-PKG_SHA256="2c677b914be2262fe3114a01066efabb3d3450d4bbc76eeaf942b77f31cdc3c7"
-PKG_REV="2"
+PKG_VERSION="22.3.8-Piers"
+PKG_SHA256="f7180d49874eff1ac2ee3a21c18e606041e81a578c81430862277389a73495ee"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/kodi-pvr/pvr.vuplus"

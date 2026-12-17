@@ -2,8 +2,8 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.waipu"
-PKG_VERSION="22.10.5-Piers"
-PKG_SHA256="569b2d77603427ea1d24c2f7689be0e33ddfb908ced7369b420fdea2c8213c59"
+PKG_VERSION="22.11.0-Piers"
+PKG_SHA256="c19dfc78d26b9255b4650f6e705d4af46a4c5f4cb6fc0c0a1961ea5609f8285a"
 PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
