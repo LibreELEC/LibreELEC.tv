@@ -3,9 +3,9 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="proftpd"
-PKG_VERSION="1.3.9f"
-PKG_SHA256="3b317c78af677d3678adb29c3a57590d3725c5446e1226d5080098f19871b9ef"
-PKG_REV="1"
+PKG_VERSION="1.3.9g"
+PKG_SHA256="4ffe82920d07cc5ab3ff06759c04471e48ff2d33927695ef29afb39094b91bf5"
+PKG_REV="2"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="http://www.proftpd.org/"
