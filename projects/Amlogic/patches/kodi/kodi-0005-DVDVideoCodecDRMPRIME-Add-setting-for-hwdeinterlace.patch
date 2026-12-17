@@ -1,7 +1,7 @@
-From c87f45a08fb8e9387814af9992a0820f54bda3b6 Mon Sep 17 00:00:00 2001
+From 2805f433041a70cb66e14864c356d4b7695c98f8 Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sun, 21 Dec 2025 16:28:14 +0000
-Subject: [PATCH 07/10] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
+Subject: [PATCH 5/9] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
 
 ---
  addons/resource.language.en_gb/resources/strings.po  | 11 +++++++++++
@@ -11,10 +11,10 @@ Subject: [PATCH 07/10] DVDVideoCodecDRMPRIME: Add setting for hwdeinterlace
  4 files changed, 34 insertions(+)
 
 diff --git a/addons/resource.language.en_gb/resources/strings.po b/addons/resource.language.en_gb/resources/strings.po
-index 14f70f97fd..42362b744a 100644
+index 3a51c81653..8cbd3a3714 100644
 --- a/addons/resource.language.en_gb/resources/strings.po
 +++ b/addons/resource.language.en_gb/resources/strings.po
-@@ -7564,6 +7564,11 @@ msgctxt "#13438"
+@@ -7576,6 +7576,11 @@ msgctxt "#13438"
  msgid "Allow hardware acceleration with DRM PRIME"
  msgstr ""
  
@@ -26,7 +26,7 @@ index 14f70f97fd..42362b744a 100644
  #: system/settings/settings.xml
  msgctxt "#13439"
  msgid "Allow hardware acceleration - MediaCodec"
-@@ -20685,6 +20690,12 @@ msgctxt "#36172"
+@@ -20846,6 +20851,12 @@ msgctxt "#36172"
  msgid "Enable PRIME decoding of video files"
  msgstr ""
  
@@ -40,7 +40,7 @@ index 14f70f97fd..42362b744a 100644
  #: system/settings/settings.xml
  msgctxt "#36173"
 diff --git a/system/settings/linux.xml b/system/settings/linux.xml
-index 9c7b440f79..7a2c4e94ba 100644
+index 8fed403e44..c0caa3dcf8 100644
 --- a/system/settings/linux.xml
 +++ b/system/settings/linux.xml
 @@ -192,6 +192,18 @@
@@ -63,10 +63,10 @@ index 9c7b440f79..7a2c4e94ba 100644
            <requirement>HAS_GLES</requirement>
            <visible>false</visible>
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index fa51ed7f8c..2ae1f486a2 100644
+index 5a20ff1bd2..9dfe784694 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -41,6 +41,7 @@ namespace
+@@ -42,6 +42,7 @@ namespace
  {
  
  constexpr const char* SETTING_VIDEOPLAYER_USEPRIMEDECODERFORHW{"videoplayer.useprimedecoderforhw"};
@@ -74,9 +74,9 @@ index fa51ed7f8c..2ae1f486a2 100644
  
  static void ReleaseBuffer(void* opaque, uint8_t* data)
  {
-@@ -149,6 +150,15 @@ void CDVDVideoCodecDRMPRIME::Register()
+@@ -153,6 +154,15 @@ void CDVDVideoCodecDRMPRIME::Register()
  
-   setting->SetVisible(true);
+   setting->SetVisible(visible);
  
 +  setting = settings->GetSetting(SETTING_VIDEOPLAYER_ALLOWHWDEINTERLACE);
 +  if (!setting)

@@ -1,7 +1,7 @@
-From a8b000e9d88dc0afd8e51f7d2df59ef109e0c955 Mon Sep 17 00:00:00 2001
+From 96af6f5ed7a4b19ada532e028989b1e9be90af7e Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sun, 26 Jul 2026 14:43:03 +0100
-Subject: [PATCH 09/10] DVDVideoCodecDRMPRIME: fix timestamps of deinterlaced
+Subject: [PATCH 7/9] DVDVideoCodecDRMPRIME: fix timestamps of deinterlaced
  frames
 
 Frame rate detection failed for interlaced content deinterlaced by the bwdif
@@ -30,10 +30,10 @@ their doubled output frame rate.
  1 file changed, 32 insertions(+)
 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index b52d9a5897..e306f5e442 100644
+index 442b535331..074eb787c6 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -33,6 +33,7 @@ extern "C"
+@@ -34,6 +34,7 @@ extern "C"
  #include <libavfilter/buffersrc.h>
  #include <libavutil/error.h>
  #include <libavutil/imgutils.h>
@@ -41,7 +41,7 @@ index b52d9a5897..e306f5e442 100644
  #include <libavutil/opt.h>
  #include <libavutil/pixdesc.h>
  }
-@@ -786,6 +787,9 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -787,6 +788,9 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
    par->width = m_pCodecContext->width;
    par->height = m_pCodecContext->height;
    par->sample_aspect_ratio = m_pCodecContext->sample_aspect_ratio;
@@ -51,7 +51,7 @@ index b52d9a5897..e306f5e442 100644
  #if LIBAVFILTER_BUILD >= AV_VERSION_INT(10, 1, 100)
    par->color_range = m_pCodecContext->color_range;
    par->color_space = m_pCodecContext->colorspace;
-@@ -1027,6 +1031,34 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterOut()
+@@ -1028,6 +1032,34 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterOut()
      return VC_ERROR;
    }
  

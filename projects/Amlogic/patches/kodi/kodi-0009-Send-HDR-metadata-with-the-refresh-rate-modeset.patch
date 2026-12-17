@@ -1,8 +1,7 @@
-From 32050fe1c5ec6402bacabdeabf4426c0184251c6 Mon Sep 17 00:00:00 2001
+From 62e7bf835ab20ce22c03aa5ea2c7349c0e849eae Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 10 Oct 2026 17:51:06 +0000
-Subject: [PATCH] [windowing][gbm] Send HDR metadata with the refresh rate
- modeset
+Subject: [PATCH 9/9] Send HDR metadata with the refresh rate modeset
 
 With refresh rate switching enabled, VideoPlayer changes the display
 mode before the renderer is configured, and HDR_OUTPUT_METADATA and
@@ -286,3 +285,6 @@ index 4d71dbda85..c1c53a1d7a 100644
    CDRMPropertyBlob m_hdrBlob;
    KODI::UTILS::Eotf m_eotf = KODI::UTILS::Eotf::TRADITIONAL_SDR;
    KODI::UTILS::Colorimetry m_colorimetry = KODI::UTILS::Colorimetry::DEFAULT;
+-- 
+2.43.0
+

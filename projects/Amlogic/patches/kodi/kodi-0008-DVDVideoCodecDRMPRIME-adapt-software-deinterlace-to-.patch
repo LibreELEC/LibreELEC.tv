@@ -1,8 +1,8 @@
-From 6605f9e8ee1859c843b3b2d05917c936261e6e9c Mon Sep 17 00:00:00 2001
+From 3be42a15c17066956f29dd845631f6bb34067100 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Fri, 2 Oct 2026 16:28:54 +0000
-Subject: [PATCH 10/10] DVDVideoCodecDRMPRIME: adapt software deinterlace to
- V4L2 request frames
+Subject: [PATCH 8/9] DVDVideoCodecDRMPRIME: adapt software deinterlace to V4L2
+ request frames
 
 The software deinterlace path maps DRM PRIME frames as YUV420P, but
 V4L2 request decoders such as Amlogic export NV12 and the hwcontext
@@ -22,10 +22,10 @@ Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
  1 file changed, 14 insertions(+), 5 deletions(-)
 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index e306f5e442..7c3d1d7fb4 100644
+index 074eb787c6..c6d29589fb 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -174,7 +174,8 @@ static bool IsSupportedHwFormat(const enum AVPixelFormat fmt)
+@@ -178,7 +178,8 @@ static bool IsSupportedHwFormat(const enum AVPixelFormat fmt)
  static bool IsSupportedSwFormat(const enum AVPixelFormat fmt)
  {
    return fmt == AV_PIX_FMT_YUV420P || fmt == AV_PIX_FMT_YUVJ420P || fmt == AV_PIX_FMT_YUV422P ||
@@ -43,7 +43,7 @@ index e306f5e442..7c3d1d7fb4 100644
          size = width * height * 3 / 2;
          break;
        case AV_PIX_FMT_YUV422P:
-@@ -733,7 +735,7 @@ AVFrame *CDVDVideoCodecDRMPRIME::alloc_filter_frame(AVFilterContext * ctx, void
+@@ -734,7 +736,7 @@ AVFrame *CDVDVideoCodecDRMPRIME::alloc_filter_frame(AVFilterContext * ctx, void
    AVFrame *frame = av_frame_alloc();
    frame->width = w;
    frame->height = h;
@@ -52,7 +52,7 @@ index e306f5e442..7c3d1d7fb4 100644
  
    if ((result = CDVDVideoCodecDRMPRIME::GetBuffer(me->m_pCodecContext, frame, 0)) < 0)
    {
-@@ -752,7 +754,12 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -753,7 +755,12 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
       pix_fmt = AV_PIX_FMT_DRM_PRIME;
  
    if (filters.find("bwdif") != std::string::npos && pix_fmt == AV_PIX_FMT_DRM_PRIME)
@@ -66,7 +66,7 @@ index e306f5e442..7c3d1d7fb4 100644
  
    if (m_pFilterGraph)
      FilterClose();
-@@ -766,6 +773,8 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -767,6 +774,8 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
      return false;
    }
  
@@ -75,7 +75,7 @@ index e306f5e442..7c3d1d7fb4 100644
    AVBufferSrcParameters *par = av_buffersrc_parameters_alloc();
    if (!par)
    {
-@@ -979,12 +988,12 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterIn()
+@@ -980,12 +989,12 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::ProcessFilterIn()
      m_pFrame->format = AV_PIX_FMT_DRM_PRIME;
    }
    // hw decoded buffers submitted to sw decoder need mapping of planes for cpu to access

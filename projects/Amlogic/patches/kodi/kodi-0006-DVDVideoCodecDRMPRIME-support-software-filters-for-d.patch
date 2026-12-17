@@ -1,7 +1,7 @@
-From f6d8b1d38982d2d5f1418f11193e062b802c753e Mon Sep 17 00:00:00 2001
+From 255a48a1852bd938843fdfbd81f8deeca9ce0e5c Mon Sep 17 00:00:00 2001
 From: Dom Cobley <popcornmix@gmail.com>
 Date: Sun, 21 Dec 2025 16:37:42 +0000
-Subject: [PATCH 08/10] DVDVideoCodecDRMPRIME: support software filters for
+Subject: [PATCH 6/9] DVDVideoCodecDRMPRIME: support software filters for
  deinterlace and conversion
 
 Allow use of bwdif for deinterlace, copy for codecs that do not support custom allocators
@@ -12,10 +12,10 @@ Allow use of bwdif for deinterlace, copy for codecs that do not support custom a
  2 files changed, 141 insertions(+), 24 deletions(-)
 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-index 2ae1f486a2..b52d9a5897 100644
+index 9dfe784694..442b535331 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
-@@ -214,11 +214,7 @@ static const AVCodec* FindDecoder(CDVDStreamInfo& hints)
+@@ -218,11 +218,7 @@ static const AVCodec* FindDecoder(CDVDStreamInfo& hints)
          return codec;
      }
  
@@ -27,17 +27,17 @@ index 2ae1f486a2..b52d9a5897 100644
 +  return avcodec_find_decoder(hints.codec);
  }
  
- enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext* avctx,
-@@ -226,7 +222,7 @@ enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext* avct
+ enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext*,
+@@ -230,7 +226,7 @@ enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext*,
  {
    for (int n = 0; fmt[n] != AV_PIX_FMT_NONE; n++)
    {
 -    if (IsSupportedHwFormat(fmt[n]) || IsSupportedSwFormat(fmt[n]))
 +    //if (IsSupportedHwFormat(fmt[n]) || IsSupportedSwFormat(fmt[n]))
-     {
-       CDVDVideoCodecDRMPRIME* ctx = static_cast<CDVDVideoCodecDRMPRIME*>(avctx->opaque);
-       ctx->UpdateProcessInfo(avctx, fmt[n]);
-@@ -247,7 +243,8 @@ enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext* avct
+       return fmt[n];
+   }
+ 
+@@ -247,7 +243,8 @@ enum AVPixelFormat CDVDVideoCodecDRMPRIME::GetFormat(struct AVCodecContext*,
  
  int CDVDVideoCodecDRMPRIME::GetBuffer(struct AVCodecContext* avctx, AVFrame* frame, int flags)
  {
@@ -80,7 +80,7 @@ index 2ae1f486a2..b52d9a5897 100644
    if (avcodec_open2(m_pCodecContext, pCodec, nullptr) < 0)
    {
      CLog::Log(LOGINFO, "CDVDVideoCodecDRMPRIME::{} - unable to open codec", __FUNCTION__);
-@@ -653,16 +655,16 @@ bool CDVDVideoCodecDRMPRIME::SetPictureParams(VideoPicture* pVideoPicture)
+@@ -654,16 +656,16 @@ bool CDVDVideoCodecDRMPRIME::SetPictureParams(VideoPicture* pVideoPicture)
      pVideoPicture->videoBuffer = nullptr;
    }
  
@@ -100,7 +100,7 @@ index 2ae1f486a2..b52d9a5897 100644
      buffer->SetPictureParams(*pVideoPicture);
      buffer->Acquire();
      buffer->SyncEnd();
-@@ -690,15 +692,26 @@ void CDVDVideoCodecDRMPRIME::FilterTest()
+@@ -691,15 +693,26 @@ void CDVDVideoCodecDRMPRIME::FilterTest()
  
    m_deintFilterName.clear();
  
@@ -131,7 +131,7 @@ index 2ae1f486a2..b52d9a5897 100644
  
          CLog::Log(LOGDEBUG, "CDVDVideoCodecDRMPRIME::{} - found deinterlacing filter {}",
                    __FUNCTION__, name);
-@@ -712,10 +725,34 @@ void CDVDVideoCodecDRMPRIME::FilterTest()
+@@ -713,10 +726,34 @@ void CDVDVideoCodecDRMPRIME::FilterTest()
              __FUNCTION__);
  }
  
@@ -166,7 +166,7 @@ index 2ae1f486a2..b52d9a5897 100644
    if (m_pFilterGraph)
      FilterClose();
  
-@@ -732,7 +769,6 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -733,7 +770,6 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
    if (!par)
    {
      CLog::Log(LOGERROR, "CDVDVideoCodecDRMPRIME::FilterOpen - unable to alloc buffersrc params");
@@ -174,7 +174,7 @@ index 2ae1f486a2..b52d9a5897 100644
      return false;
    }
  
-@@ -741,11 +777,10 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -742,11 +778,10 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
    if (!m_pFilterIn)
    {
      CLog::Log(LOGERROR, "CDVDVideoCodecDRMPRIME::FilterOpen - unable to alloc in buffer");
@@ -187,7 +187,7 @@ index 2ae1f486a2..b52d9a5897 100644
    par->hw_frames_ctx = m_pFrame->hw_frames_ctx;
    par->time_base = m_pCodecContext->time_base;
    par->width = m_pCodecContext->width;
-@@ -756,6 +791,37 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -757,6 +792,37 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
    par->color_space = m_pCodecContext->colorspace;
  #endif
  
@@ -225,7 +225,7 @@ index 2ae1f486a2..b52d9a5897 100644
    result = av_buffersrc_parameters_set(m_pFilterIn, par);
    if (result < 0)
    {
-@@ -790,7 +856,7 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -791,7 +857,7 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
      return false;
    }
  
@@ -234,7 +234,7 @@ index 2ae1f486a2..b52d9a5897 100644
  #if LIBAVFILTER_BUILD >= AV_VERSION_INT(10, 6, 100)
    result = av_opt_set_array(m_pFilterOut, "pixel_formats",
                              AV_OPT_SEARCH_CHILDREN | AV_OPT_ARRAY_REPLACE,
-@@ -820,6 +886,11 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -821,6 +887,11 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
      return false;
    }
  
@@ -246,7 +246,7 @@ index 2ae1f486a2..b52d9a5897 100644
    AVFilterInOut* outputs = avfilter_inout_alloc();
    AVFilterInOut* inputs  = avfilter_inout_alloc();
  
-@@ -860,8 +931,6 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
+@@ -861,8 +932,6 @@ bool CDVDVideoCodecDRMPRIME::FilterOpen(const std::string& filters, bool test)
      return true;
    }
  
@@ -255,7 +255,7 @@ index 2ae1f486a2..b52d9a5897 100644
    if (CServiceBroker::GetLogging().CanLogComponent(LOGVIDEO))
    {
      char* graphDump = avfilter_graph_dump(m_pFilterGraph, nullptr);
-@@ -887,11 +956,44 @@ void CDVDVideoCodecDRMPRIME::FilterClose()
+@@ -888,11 +957,44 @@ void CDVDVideoCodecDRMPRIME::FilterClose()
      // Disposed by above code
      m_pFilterIn = nullptr;
      m_pFilterOut = nullptr;
@@ -300,7 +300,7 @@ index 2ae1f486a2..b52d9a5897 100644
    int ret = av_buffersrc_add_frame(m_pFilterIn, m_pFrame);
    if (ret < 0)
    {
-@@ -992,6 +1094,7 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
+@@ -993,6 +1095,7 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
      return VC_ERROR;
    }
  
@@ -308,7 +308,7 @@ index 2ae1f486a2..b52d9a5897 100644
    if (!m_checkedDeinterlace)
    {
      FilterTest();
-@@ -1010,6 +1113,14 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
+@@ -1011,6 +1114,14 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
      m_processInfo.SetVideoInterlaced(true);
  
    std::string filterChain = GetFilterChain((m_pFrame->flags & AV_FRAME_FLAG_INTERLACED) != 0);
@@ -323,7 +323,7 @@ index 2ae1f486a2..b52d9a5897 100644
    if (!filterChain.empty())
    {
      bool reopenFilter = false;
-@@ -1017,13 +1128,15 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
+@@ -1018,13 +1129,15 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecDRMPRIME::GetPicture(VideoPicture* pVideo
        reopenFilter = true;
  
      if (m_pFilterGraph &&
@@ -342,7 +342,7 @@ index 2ae1f486a2..b52d9a5897 100644
          FilterClose();
      }
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
-index 585bba258b..06f290d929 100644
+index 90a923769f..3f31194952 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h
 @@ -47,6 +47,7 @@ protected:
@@ -353,7 +353,7 @@ index 585bba258b..06f290d929 100644
    bool FilterOpen(const std::string& filters, bool test);
    void FilterClose();
    void FilterTest();
-@@ -67,4 +68,7 @@ protected:
+@@ -68,4 +69,7 @@ protected:
    AVFilterContext* m_pFilterOut = nullptr;
    std::shared_ptr<CVideoBufferPoolDRMPRIMEFFmpeg> m_hwVideoBufferPool;
    std::shared_ptr<CVideoBufferPoolDMA> m_swVideoBufferPool;
