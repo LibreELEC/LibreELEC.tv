@@ -2,8 +2,8 @@
 # Copyright (C) 2024-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="krb5"
-PKG_VERSION="1.22.3"
-PKG_SHA256="fe90af8441ad9fa9b064b8e53077cefb782a96f8a68276b031dc54af1789ff0b"
+PKG_VERSION="1.22.5"
+PKG_SHA256="b46a99a5e56ea8f027e9315dd0a149f37b72257d56c61d415d6293d43674f43d"
 PKG_LICENSE="MIT"
 PKG_SITE="https://web.mit.edu/kerberos/"
 # XXX bump on major version change
