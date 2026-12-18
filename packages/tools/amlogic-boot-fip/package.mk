@@ -3,8 +3,8 @@
 
 PKG_NAME="amlogic-boot-fip"
 PKG_LICENSE="LicenseRef-nonfree"
-PKG_VERSION="c592f26d9927719ec68096538dc19b1cf4d031c2"
-PKG_SHA256="9861d28d2420d86b463533c13e2a78cafdf5fda8d68bbe3cc71a87d9376431bd"
+PKG_VERSION="b7e6f0cf01caaafbdba32ff6143eda84919106c0"
+PKG_SHA256="25b181980e3cde7c23003280ade2ba094fd3a0def268633e48c73157d0ad9c9a"
 PKG_SITE="https://github.com/LibreELEC/amlogic-boot-fip"
 PKG_URL="https://github.com/LibreELEC/amlogic-boot-fip/archive/${PKG_VERSION}.tar.gz"
 PKG_DEPENDS_TARGET="xxd:host"
