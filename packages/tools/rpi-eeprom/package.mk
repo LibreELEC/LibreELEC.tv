@@ -2,8 +2,8 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="rpi-eeprom"
-PKG_VERSION="47a606a66c49b27ab0b2e0eeb94b83af7c2dfb0b"
-PKG_SHA256="514727efa646e21b28e02e88cae8c20f15cacfea4847053909b2bc8e4c22ac7b"
+PKG_VERSION="21f50c3f080d2429ecb0d29f5a428ebb6c234dc8"
+PKG_SHA256="167065aa6da2f6ae56f9a07f8a76412e48cdd3fc6337461247ff712213ca3cf5"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="https://github.com/raspberrypi/rpi-eeprom"
 PKG_URL="https://github.com/raspberrypi/rpi-eeprom/archive/${PKG_VERSION}.tar.gz"

@@ -489,7 +489,7 @@ cleanup_flash() {
 
     rm -f /flash/pieeprom.bin /flash/pieeprom.upd /flash/pieeprom.sig
     rm -f /flash/vl805.bin /flash/vl805.sig
-    rm -f /flash/recovery.bin /flash/recovery.[0-9][0-9][0-9] /flash/RECOVERY.[0-9][0-9][0-9]
+    rm -f /flash/recovery.bin /flash/recovery.dat /flash/recovery.[0-9][0-9][0-9] /flash/RECOVERY.[0-9][0-9][0-9]
 
     mount -o remount,ro /flash
   fi
