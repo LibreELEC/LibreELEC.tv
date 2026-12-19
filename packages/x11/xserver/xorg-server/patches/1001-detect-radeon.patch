@@ -8,10 +8,10 @@ Subject: [PATCH] Detect GPUs as "radeon" instead "ati"
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/hw/xfree86/common/xf86pciBus.c b/hw/xfree86/common/xf86pciBus.c
-index aeeed8be66..5c22bd4080 100644
+index 45e037eeec..ea9db292c8 100644
 --- a/hw/xfree86/common/xf86pciBus.c
 +++ b/hw/xfree86/common/xf86pciBus.c
-@@ -1106,7 +1106,7 @@ xf86VideoPtrToDriverList(struct pci_device *dev, XF86MatchedDrivers *md)
+@@ -1121,7 +1121,7 @@ xf86VideoPtrToDriverList(struct pci_device *dev, XF86MatchedDrivers *md)
          driverList[0] = "ast";
          break;
      case 0x1002:
@@ -20,3 +20,6 @@ index aeeed8be66..5c22bd4080 100644
          break;
      case 0x102c:
          driverList[0] = "chips";
+-- 
+2.53.0
+
