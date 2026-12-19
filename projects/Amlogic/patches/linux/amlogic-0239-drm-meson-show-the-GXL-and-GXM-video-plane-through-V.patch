@@ -1,0 +1,443 @@
+From ce020e0dfb4d0dd6ba1bfe42f9ae42b7511898ad Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:29:29 +0100
+Subject: [PATCH 239/240] drm/meson: show the GXL and GXM video plane through
+ VD2
+
+The post stage of the GXL and GXM deinterlacer reads through the VD1
+interface, so it cannot run while the display shows video through VD1.
+
+Show the video plane through VD2 instead when the device tree enables the
+deinterlacer. VD2 enters the VPP preblend, whose output goes through the
+same scaler and postblend input as VD1. AFBC buffers stay on VD1.
+
+The VD2 registers sit 0x20 above those of VD1, so the writes of the vsync
+commit go there and leave VD1 alone. GXM also needs bit 13 of
+VPP_DOLBY_CTRL, part of the vendor's "default 10bit setting": without it
+VD2 reaches the VPP two bits too high. The vendor kernel does not set it
+on GXL.
+
+The gx_video_vd2 parameter overrides the choice: 0 keeps the plane on VD1
+(the deinterlacer then fails while video is shown), 1 forces VD2.
+
+On an S912 the colours of a scaled test picture, measured in the VPP, are
+the same through VD2 as through VD1.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/meson/meson_crtc.c      | 158 +++++++++++++++++++-----
+ drivers/gpu/drm/meson/meson_drv.h       |   1 +
+ drivers/gpu/drm/meson/meson_overlay.c   |  11 +-
+ drivers/gpu/drm/meson/meson_registers.h |   7 ++
+ drivers/gpu/drm/meson/meson_vpp.c       |   3 +-
+ 5 files changed, 150 insertions(+), 30 deletions(-)
+
+diff --git a/drivers/gpu/drm/meson/meson_crtc.c b/drivers/gpu/drm/meson/meson_crtc.c
+index 2c347f178..de16d6184 100644
+--- a/drivers/gpu/drm/meson/meson_crtc.c
++++ b/drivers/gpu/drm/meson/meson_crtc.c
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <linux/bitfield.h>
++#include <linux/of.h>
+ #include <linux/soc/amlogic/meson-canvas.h>
+ 
+ #include <drm/drm_atomic_helper.h>
+@@ -28,6 +29,25 @@
+ #include "meson_vpp.h"
+ #include "meson_osd_afbcd.h"
+ 
++/*
++ * GXL and GXM can show the video plane through VD2 instead of VD1: VD2
++ * enters the preblend, whose output goes through the VPP scaler like VD1
++ * does. VD1 is then free for the deinterlacer, whose post stage reads
++ * through it on these SoCs. By default (-1) this is on when the
++ * deinterlacer is enabled in the device tree. AFBC buffers stay on VD1.
++ * GXBB is not supported.
++ */
++static int gx_video_vd2 = -1;
++module_param(gx_video_vd2, int, 0644);
++MODULE_PARM_DESC(gx_video_vd2,
++		 "GXL/GXM: show the video plane through VD2, freeing VD1 for the deinterlacer (-1: when it is enabled, default; 0: no; 1: yes)");
++
++static const struct of_device_id meson_crtc_gx_di_match[] = {
++	{ .compatible = "amlogic,gxl-di" },
++	{ .compatible = "amlogic,gxm-di" },
++	{ }
++};
++
+ #define MESON_G12A_VIU_OFFSET	0x5ec0
+ #define MESON_S4_VIU_OFFSET	0xb6c0
+ #define MESON_S4_VD2_OFFSET	0xb840
+@@ -41,6 +61,7 @@ struct meson_crtc {
+ 	struct meson_drm *priv;
+ 	void (*enable_osd1)(struct meson_drm *priv);
+ 	void (*enable_vd1)(struct meson_drm *priv);
++	void (*select_vd)(struct meson_drm *priv, bool vd2);
+ 	void (*enable_osd1_afbc)(struct meson_drm *priv);
+ 	void (*disable_osd1_afbc)(struct meson_drm *priv);
+ 	unsigned int viu_offset;
+@@ -51,6 +72,33 @@ struct meson_crtc {
+ };
+ #define to_meson_crtc(x) container_of(x, struct meson_crtc, base)
+ 
++/* Switch the GXL/GXM video plane between VD1 and VD2 */
++static void meson_crtc_select_vd(struct meson_drm *priv, bool vd2)
++{
++	if (vd2 == priv->viu.vd1_on_vd2)
++		return;
++
++	if (vd2) {
++		/* Stop VD1 if it was showing the plane: nothing updates it now */
++		if (readl_relaxed(priv->io_base + _REG(VPP_MISC)) &
++		    VPP_VD1_PREBLEND) {
++			writel_bits_relaxed(VPP_VD1_PREBLEND, 0,
++					    priv->io_base + _REG(VPP_MISC));
++			writel_relaxed(0, priv->io_base +
++				       _REG(VD1_IF0_GEN_REG));
++		}
++		/* VD1 reads its own interface again, not the AFBC decoder */
++		writel_bits_relaxed(VIU_CTRL0_AFBC_TO_VD1, 0,
++				    priv->io_base + _REG(VIU_MISC_CTRL0));
++	} else {
++		writel_bits_relaxed(VPP_VD2_PREBLEND | VPP_PREBLEND_ENABLE |
++				    VPP_VD2_ALPHA_MASK, 0,
++				    priv->io_base + _REG(VPP_MISC));
++	}
++
++	priv->viu.vd1_on_vd2 = vd2;
++}
++
+ /* CRTC */
+ 
+ static int meson_crtc_enable_vblank(struct drm_crtc *crtc)
+@@ -196,6 +244,7 @@ static void meson_crtc_atomic_disable(struct drm_crtc *crtc,
+ 	writel_bits_relaxed(VPP_OSD1_POSTBLEND | VPP_VD1_POSTBLEND |
+ 			    VPP_VD1_PREBLEND | VPP_POSTBLEND_ENABLE, 0,
+ 			    priv->io_base + _REG(VPP_MISC));
++	meson_crtc_select_vd(priv, false);
+ 
+ 	if (crtc->state->event && !crtc->state->active) {
+ 		spin_lock_irq(&crtc->dev->event_lock);
+@@ -294,6 +343,24 @@ static void meson_g12a_crtc_enable_osd1(struct meson_drm *priv)
+ 
+ static void meson_crtc_enable_vd1(struct meson_drm *priv)
+ {
++	if (priv->viu.vd1_on_vd2) {
++		/*
++		 * VD2 alone in the preblend, scaled like VD1. The alpha blends
++		 * VD2 over black, opaque from 0x100; 0x1ff is the vendor's
++		 * value for this VPP. VD2 needs VPP_DOLBY_CTRL_GXM_VD2_10BIT
++		 * (meson_vpp_init) on GXM. GXL has no 10-bit VPP path (the
++		 * vendor sets this only on GXM), so VD2 is left as is there.
++		 */
++		writel_bits_relaxed(VPP_VD1_PREBLEND | VPP_VD2_PREBLEND |
++				    VPP_PREBLEND_ENABLE | VPP_VD2_ALPHA_MASK |
++				    VPP_VD1_POSTBLEND | VPP_COLOR_MNG_ENABLE,
++				    VPP_VD2_PREBLEND | VPP_PREBLEND_ENABLE |
++				    VPP_VD2_ALPHA(0x1ff) | VPP_VD1_POSTBLEND |
++				    VPP_COLOR_MNG_ENABLE,
++				    priv->io_base + _REG(VPP_MISC));
++		return;
++	}
++
+ 	writel_bits_relaxed(VPP_VD1_PREBLEND | VPP_VD1_POSTBLEND |
+ 			    VPP_COLOR_MNG_ENABLE,
+ 			    VPP_VD1_PREBLEND | VPP_VD1_POSTBLEND |
+@@ -404,6 +471,21 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 
+ 	/* Update the VD1 registers */
+ 	if (priv->viu.vd1_enabled && priv->viu.vd1_commit) {
++		/*
++		 * With the plane on VD2, the VD1 interface writes below go to
++		 * VD2 (its registers sit 0x20 above VD1's), leaving VD1 alone.
++		 */
++		u32 vd1_offset = meson_crtc->viu_offset;
++
++		if (meson_crtc->select_vd) {
++			bool vd2 = READ_ONCE(gx_video_vd2) > 0 &&
++				   !priv->viu.vd1_afbc;
++
++			meson_crtc->select_vd(priv, vd2);
++			if (vd2)
++				vd1_offset = _REG(VD2_IF0_GEN_REG) -
++					     _REG(VD1_IF0_GEN_REG);
++		}
+ 
+ 		if (priv->viu.vd1_afbc) {
+ 			writel_relaxed(priv->viu.vd1_afbc_head_addr,
+@@ -520,7 +602,7 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 		}
+ 
+ 		writel_relaxed(priv->viu.vd1_if0_gen_reg,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_GEN_REG));
+ 		writel_relaxed(priv->viu.vd1_if0_gen_reg,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -554,36 +636,36 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 					_REG(VD1_IF0_RANGE_MAP_CR_S4));
+ 		} else {
+ 			writel_relaxed(priv->viu.vd1_if0_gen_reg2,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VD1_IF0_GEN_REG2));
+ 			writel_relaxed(priv->viu.viu_vd1_fmt_ctrl,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VIU_VD1_FMT_CTRL));
+ 			writel_relaxed(priv->viu.viu_vd1_fmt_ctrl,
+ 					priv->io_base + meson_crtc->viu_offset +
+ 					_REG(VIU_VD2_FMT_CTRL));
+ 			writel_relaxed(priv->viu.viu_vd1_fmt_w,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VIU_VD1_FMT_W));
+ 			writel_relaxed(priv->viu.viu_vd1_fmt_w,
+ 					priv->io_base + meson_crtc->viu_offset +
+ 					_REG(VIU_VD2_FMT_W));
+ 
+ 			writel_relaxed(priv->viu.vd1_range_map_y,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VD1_IF0_RANGE_MAP_Y));
+ 			writel_relaxed(priv->viu.vd1_range_map_cb,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VD1_IF0_RANGE_MAP_CB));
+ 			writel_relaxed(priv->viu.vd1_range_map_cr,
+-					priv->io_base + meson_crtc->viu_offset +
++					priv->io_base + vd1_offset +
+ 					_REG(VD1_IF0_RANGE_MAP_CR));
+ 		}
+ 		writel_relaxed(priv->viu.vd1_if0_canvas0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CANVAS0));
+ 		writel_relaxed(priv->viu.vd1_if0_canvas0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CANVAS1));
+ 		writel_relaxed(priv->viu.vd1_if0_canvas0,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -592,10 +674,10 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_CANVAS1));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_x0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA_X0));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_x0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA_X1));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_x0,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -604,10 +686,10 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_LUMA_X1));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_y0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA_Y0));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_y0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA_Y1));
+ 		writel_relaxed(priv->viu.vd1_if0_luma_y0,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -616,10 +698,10 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_LUMA_Y1));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_x0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA_X0));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_x0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA_X1));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_x0,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -628,10 +710,10 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_CHROMA_X1));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_y0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA_Y0));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_y0,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA_Y1));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma_y0,
+ 				priv->io_base + meson_crtc->vd2_offset +
+@@ -640,38 +722,38 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_CHROMA_Y1));
+ 		writel_relaxed(priv->viu.vd1_if0_repeat_loop,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_RPT_LOOP));
+ 		writel_relaxed(priv->viu.vd1_if0_repeat_loop,
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_RPT_LOOP));
+ 		writel_relaxed(priv->viu.vd1_if0_luma0_rpt_pat,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA0_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_luma0_rpt_pat,
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_LUMA0_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_luma0_rpt_pat,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA1_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_luma0_rpt_pat,
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_LUMA1_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma0_rpt_pat,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA0_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma0_rpt_pat,
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_CHROMA0_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma0_rpt_pat,
+-				priv->io_base + meson_crtc->viu_offset +
++				priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA1_RPT_PAT));
+ 		writel_relaxed(priv->viu.vd1_if0_chroma0_rpt_pat,
+ 				priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_CHROMA1_RPT_PAT));
+-		writel_relaxed(0, priv->io_base + meson_crtc->viu_offset +
++		writel_relaxed(0, priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_LUMA_PSEL));
+-		writel_relaxed(0, priv->io_base + meson_crtc->viu_offset +
++		writel_relaxed(0, priv->io_base + vd1_offset +
+ 				_REG(VD1_IF0_CHROMA_PSEL));
+ 		writel_relaxed(0, priv->io_base + meson_crtc->vd2_offset +
+ 				_REG(VD2_IF0_LUMA_PSEL));
+@@ -689,12 +771,20 @@ void meson_crtc_irq(struct meson_drm *priv)
+ 				priv->io_base + _REG(VPP_PIC_IN_HEIGHT));
+ 		writel_relaxed(priv->viu.vpp_postblend_vd1_h_start_end,
+ 			priv->io_base + _REG(VPP_POSTBLEND_VD1_H_START_END));
+-		writel_relaxed(priv->viu.vpp_blend_vd2_h_start_end,
+-			priv->io_base + _REG(VPP_BLEND_VD2_H_START_END));
++		if (priv->viu.vd1_on_vd2) {
++			/* VD2 covers the preblend picture, starting at 0,0 */
++			writel_relaxed(priv->viu.vpp_preblend_h_size - 1,
++				priv->io_base + _REG(VPP_BLEND_VD2_H_START_END));
++			writel_relaxed(priv->viu.vpp_pic_in_height - 1,
++				priv->io_base + _REG(VPP_BLEND_VD2_V_START_END));
++		} else {
++			writel_relaxed(priv->viu.vpp_blend_vd2_h_start_end,
++				priv->io_base + _REG(VPP_BLEND_VD2_H_START_END));
++			writel_relaxed(priv->viu.vpp_blend_vd2_v_start_end,
++				priv->io_base + _REG(VPP_BLEND_VD2_V_START_END));
++		}
+ 		writel_relaxed(priv->viu.vpp_postblend_vd1_v_start_end,
+ 			priv->io_base + _REG(VPP_POSTBLEND_VD1_V_START_END));
+-		writel_relaxed(priv->viu.vpp_blend_vd2_v_start_end,
+-			priv->io_base + _REG(VPP_BLEND_VD2_V_START_END));
+ 		writel_relaxed(priv->viu.vpp_hsc_region12_startp,
+ 				priv->io_base + _REG(VPP_HSC_REGION12_STARTP));
+ 		writel_relaxed(priv->viu.vpp_hsc_region34_startp,
+@@ -790,6 +880,18 @@ int meson_crtc_create(struct meson_drm *priv)
+ 	} else {
+ 		meson_crtc->enable_osd1 = meson_crtc_enable_osd1;
+ 		meson_crtc->enable_vd1 = meson_crtc_enable_vd1;
++		if (meson_vpu_is_compatible(priv, VPU_COMPATIBLE_GXL) ||
++		    meson_vpu_is_compatible(priv, VPU_COMPATIBLE_GXM)) {
++			meson_crtc->select_vd = meson_crtc_select_vd;
++			if (gx_video_vd2 < 0) {
++				struct device_node *di;
++
++				di = of_find_matching_node(NULL,
++						meson_crtc_gx_di_match);
++				gx_video_vd2 = of_device_is_available(di);
++				of_node_put(di);
++			}
++		}
+ 		if (meson_vpu_is_compatible(priv, VPU_COMPATIBLE_GXM)) {
+ 			meson_crtc->enable_osd1_afbc =
+ 					meson_viu_gxm_enable_osd1_afbc;
+diff --git a/drivers/gpu/drm/meson/meson_drv.h b/drivers/gpu/drm/meson/meson_drv.h
+index 033310671..311ef5cab 100644
+--- a/drivers/gpu/drm/meson/meson_drv.h
++++ b/drivers/gpu/drm/meson/meson_drv.h
+@@ -99,6 +99,7 @@ struct meson_drm {
+ 
+ 		bool vd1_enabled;
+ 		bool vd1_commit;
++		bool vd1_on_vd2;
+ 		bool vd1_afbc;
+ 		bool vd1_10bit;
+ 		unsigned int vd1_planes;
+diff --git a/drivers/gpu/drm/meson/meson_overlay.c b/drivers/gpu/drm/meson/meson_overlay.c
+index 60fd6663f..7678a3a5c 100644
+--- a/drivers/gpu/drm/meson/meson_overlay.c
++++ b/drivers/gpu/drm/meson/meson_overlay.c
+@@ -758,9 +758,18 @@ static void meson_overlay_atomic_disable(struct drm_plane *plane,
+ 		writel_relaxed(0, priv->io_base + _REG(VD2_BLEND_SRC_CTRL));
+ 		writel_relaxed(0, priv->io_base + _REG(VD1_IF0_GEN_REG + 0x17b0));
+ 		writel_relaxed(0, priv->io_base + _REG(VD2_IF0_GEN_REG + 0x17b0));
+-	} else
++	} else {
+ 		writel_bits_relaxed(VPP_VD1_POSTBLEND | VPP_VD1_PREBLEND, 0,
+ 				    priv->io_base + _REG(VPP_MISC));
++		/* The plane may be on VD2 (meson_crtc.c, gx_video_vd2) */
++		if (priv->viu.vd1_on_vd2) {
++			writel_bits_relaxed(VPP_VD2_PREBLEND |
++					    VPP_PREBLEND_ENABLE |
++					    VPP_VD2_ALPHA_MASK, 0,
++					    priv->io_base + _REG(VPP_MISC));
++			priv->viu.vd1_on_vd2 = false;
++		}
++	}
+ 
+ }
+ 
+diff --git a/drivers/gpu/drm/meson/meson_registers.h b/drivers/gpu/drm/meson/meson_registers.h
+index d88a10c69..edb6cce9b 100644
+--- a/drivers/gpu/drm/meson/meson_registers.h
++++ b/drivers/gpu/drm/meson/meson_registers.h
+@@ -483,6 +483,8 @@
+ #define		VPP_VD2_PREBLEND                BIT(15)
+ #define		VPP_OSD1_PREBLEND               BIT(16)
+ #define		VPP_OSD2_PREBLEND               BIT(17)
++#define		VPP_VD2_ALPHA_MASK              GENMASK(26, 18)
++#define		VPP_VD2_ALPHA(a)                FIELD_PREP(VPP_VD2_ALPHA_MASK, a)
+ #define		VPP_COLOR_MNG_ENABLE            BIT(28)
+ #define VPP_OFIFO_SIZE 0x1d27
+ #define		VPP_OFIFO_SIZE_MASK             GENMASK(13, 0)
+@@ -564,6 +566,11 @@
+ #define VPP_PEAKING_NLP_1 0x1d93
+ #define VPP_DOLBY_CTRL 0x1d93
+ #define VPP_PPS_DUMMY_DATA_MODE (1 << 17)
++/*
++ * GXM: part of the vendor's "default 10bit setting" (0x22000). Without it
++ * VD2 reaches the VPP two bits too high (4x, measured), VD1 is unaffected.
++ */
++#define VPP_DOLBY_CTRL_GXM_VD2_10BIT BIT(13)
+ #define VPP_PEAKING_NLP_2 0x1d94
+ #define VPP_PEAKING_NLP_3 0x1d95
+ #define VPP_PEAKING_NLP_4 0x1d96
+diff --git a/drivers/gpu/drm/meson/meson_vpp.c b/drivers/gpu/drm/meson/meson_vpp.c
+index 92e7d26ab..159cf0ea7 100644
+--- a/drivers/gpu/drm/meson/meson_vpp.c
++++ b/drivers/gpu/drm/meson/meson_vpp.c
+@@ -96,7 +96,8 @@ void meson_vpp_init(struct meson_drm *priv)
+ 	else if (meson_vpu_is_compatible(priv, VPU_COMPATIBLE_GXM)) {
+ 		writel_bits_relaxed(0xff << 16, 0xff << 16,
+ 				    priv->io_base + _REG(VIU_MISC_CTRL1));
+-		writel_relaxed(VPP_PPS_DUMMY_DATA_MODE,
++		writel_relaxed(VPP_PPS_DUMMY_DATA_MODE |
++			       VPP_DOLBY_CTRL_GXM_VD2_10BIT,
+ 			       priv->io_base + _REG(VPP_DOLBY_CTRL));
+ 		writel_relaxed(0x1020080,
+ 				priv->io_base + _REG(VPP_DUMMY_DATA1));
+-- 
+2.56.1
+
