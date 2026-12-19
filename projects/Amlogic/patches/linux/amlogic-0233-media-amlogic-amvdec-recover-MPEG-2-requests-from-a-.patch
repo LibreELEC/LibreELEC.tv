@@ -1,0 +1,230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:31:26 +0100
+Subject: [PATCH 233/236] media: amlogic: amvdec: recover MPEG-2 requests from
+ a silent firmware
+
+A request whose picture never raises the mailbox interrupt was only
+reported by the job watch: no later job could run, so playback froze until
+userspace stopped the queues.
+
+Arm a 500 ms timeout whenever the firmware is released on a picture, the
+first field and the resumed second field alike. The interrupt and the
+timeout claim the request with an atomic token, as for VC-1, so exactly one
+of them signals it. On timeout the processors are halted, a field pair the
+firmware was parked on is abandoned, and the request completes in error;
+the next picture starts the firmware afresh as every picture does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../platform/amlogic/amvdec/codec_mpeg12.c    | 104 +++++++++++++++---
+ 1 file changed, 91 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_mpeg12.c b/drivers/media/platform/amlogic/amvdec/codec_mpeg12.c
+index 06d50941e..ce9b50f33 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_mpeg12.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_mpeg12.c
+@@ -7,6 +7,7 @@
+  */
+ 
+ #include <linux/delay.h>
++#include <linux/workqueue.h>
+ #include <media/v4l2-mem2mem.h>
+ #include <media/videobuf2-dma-contig.h>
+ 
+@@ -41,6 +42,7 @@ static irqreturn_t codec_mpeg12_isr(struct amvdec_session *sess)
+ #define MPEG12_SL_CCBUF_SIZE		SZ_64K
+ #define MPEG12_SL_PADDING		SZ_1K
+ #define MPEG12_SL_FIFO_ALIGN		8
++#define MPEG12_SL_TIMEOUT_MS		500
+ 
+ #define MREG_CC_ADDR		AV_SCRATCH_0
+ #define MREG_REF0		AV_SCRATCH_2
+@@ -52,6 +54,7 @@ static irqreturn_t codec_mpeg12_isr(struct amvdec_session *sess)
+ #define PICINFO_PAIR_ERRORS	0xc0000000
+ 
+ struct codec_mpeg12_sl {
++	struct amvdec_session *sess;
+ 	void	  *workspace_vaddr;
+ 	dma_addr_t workspace_paddr;
+ 	void	  *ccbuf_vaddr;
+@@ -76,8 +79,17 @@ struct codec_mpeg12_sl {
+ 	u32 pair_dst;
+ 	u32 pair_structure;
+ 	u16 pair_temporal_ref;
++
++	/*
++	 * Set while the firmware owes an interrupt for the request: the
++	 * interrupt and the timeout race for it, the loser does nothing.
++	 */
++	atomic_t busy;
++	struct delayed_work timeout;
+ };
+ 
++static void codec_mpeg12_sl_timeout(struct work_struct *work);
++
+ static int codec_mpeg12_sl_start(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -86,6 +98,8 @@ static int codec_mpeg12_sl_start(struct amvdec_session *sess)
+ 	m = kzalloc_obj(*m);
+ 	if (!m)
+ 		return -ENOMEM;
++	m->sess = sess;
++	INIT_DELAYED_WORK(&m->timeout, codec_mpeg12_sl_timeout);
+ 	m->workspace_vaddr = dma_alloc_coherent(core->dev, MPEG12_SL_WORKSPACE_SIZE,
+ 						&m->workspace_paddr, GFP_KERNEL);
+ 	m->ccbuf_vaddr = dma_alloc_coherent(core->dev, MPEG12_SL_CCBUF_SIZE,
+@@ -114,6 +128,7 @@ static int codec_mpeg12_sl_stop(struct amvdec_session *sess)
+ 
+ 	if (!m)
+ 		return 0;
++	cancel_delayed_work_sync(&m->timeout);
+ 	dma_free_coherent(core->dev, MPEG12_SL_WORKSPACE_SIZE,
+ 			  m->workspace_vaddr, m->workspace_paddr);
+ 	dma_free_coherent(core->dev, MPEG12_SL_CCBUF_SIZE,
+@@ -189,6 +204,33 @@ bool meson_amvdec_codec_mpeg12_sl_second_field(struct amvdec_session *sess,
+ 	return true;
+ }
+ 
++/* Halt the processors and drain their DMA engines. */
++static void codec_mpeg12_sl_halt(struct amvdec_core *core)
++{
++	int i;
++
++	meson_amvdec_write_dos(core, MPSR, 0);
++	meson_amvdec_write_dos(core, CPSR, 0);
++	for (i = 0; i < 1000; i++) {
++		if (!(meson_amvdec_read_dos(core, IMEM_DMA_CTRL) & 0x8000))
++			break;
++		udelay(10);
++	}
++	for (i = 0; i < 1000; i++) {
++		if (!(meson_amvdec_read_dos(core, LMEM_DMA_CTRL) & 0x8000))
++			break;
++		udelay(10);
++	}
++}
++
++/* The firmware now owes an interrupt for the request. */
++static void codec_mpeg12_sl_arm(struct codec_mpeg12_sl *m)
++{
++	atomic_set(&m->busy, 1);
++	schedule_delayed_work(&m->timeout,
++			      msecs_to_jiffies(MPEG12_SL_TIMEOUT_MS));
++}
++
+ static void codec_mpeg12_sl_input(struct amvdec_core *core, dma_addr_t src,
+ 				  u32 fifo_size, u32 payload)
+ {
+@@ -229,7 +271,7 @@ int meson_amvdec_codec_mpeg12_sl_feed(struct amvdec_session *sess, struct vb2_bu
+ 	u32 rec, ref0, ref1;
+ 	bool resume;
+ 	u16 tref;
+-	int i, ret;
++	int ret;
+ 
+ 	if (!m || !data || !sess->request_job.dst)
+ 		return -EINVAL;
+@@ -261,6 +303,7 @@ int meson_amvdec_codec_mpeg12_sl_feed(struct amvdec_session *sess, struct vb2_bu
+ 		meson_amvdec_write_dos_bits(core, VLD_MEM_VIFIFO_CONTROL, 0x6);
+ 		dev_dbg(core->dev, "mpeg2 stateless: resume second field payload=%u dst=%u\n",
+ 			payload, dst->index);
++		codec_mpeg12_sl_arm(m);
+ 		dma_wmb();
+ 		meson_amvdec_write_dos(core, MREG_BUFFEROUT, 0);
+ 		return 0;
+@@ -320,18 +363,7 @@ int meson_amvdec_codec_mpeg12_sl_feed(struct amvdec_session *sess, struct vb2_bu
+ 				   DMA_TO_DEVICE);
+ 
+ 	/* Halt the processors before touching the VLD; drain their DMA. */
+-	meson_amvdec_write_dos(core, MPSR, 0);
+-	meson_amvdec_write_dos(core, CPSR, 0);
+-	for (i = 0; i < 1000; i++) {
+-		if (!(meson_amvdec_read_dos(core, IMEM_DMA_CTRL) & 0x8000))
+-			break;
+-		udelay(10);
+-	}
+-	for (i = 0; i < 1000; i++) {
+-		if (!(meson_amvdec_read_dos(core, LMEM_DMA_CTRL) & 0x8000))
+-			break;
+-		udelay(10);
+-	}
++	codec_mpeg12_sl_halt(core);
+ 
+ 	/* Input: the VLD FIFO is the OUTPUT buffer itself. */
+ 	meson_amvdec_write_dos(core, VLD_MEM_VIFIFO_CONTROL, 0);
+@@ -384,6 +416,8 @@ int meson_amvdec_codec_mpeg12_sl_feed(struct amvdec_session *sess, struct vb2_bu
+ 		"mpeg2 stateless: feed type=%u payload=%u rec=%06x ref0=%06x ref1=%06x dst=%u\n",
+ 		pic->picture_coding_type, payload, rec, ref0, ref1, dst->index);
+ 
++	codec_mpeg12_sl_arm(m);
++
+ 	/* Order every store above before the processors are released. */
+ 	dma_wmb();
+ 	meson_amvdec_write_dos(core, DOS_SW_RESET0, BIT(12) | BIT(11));
+@@ -393,6 +427,45 @@ int meson_amvdec_codec_mpeg12_sl_feed(struct amvdec_session *sess, struct vb2_bu
+ 	return 0;
+ }
+ 
++/*
++ * The firmware went silent on a picture: stop it and fail the request.  The
++ * next request starts the firmware afresh, as every picture does, so a field
++ * pair the firmware was parked on is abandoned.
++ */
++static void codec_mpeg12_sl_timeout(struct work_struct *work)
++{
++	struct codec_mpeg12_sl *m = container_of(to_delayed_work(work),
++						 struct codec_mpeg12_sl,
++						 timeout);
++	struct amvdec_session *sess = m->sess;
++	struct amvdec_core *core = sess->core;
++
++	if (!atomic_xchg(&m->busy, 0))
++		return;
++	dev_warn(core->dev,
++		 "MPEG-2 picture timed out: bufferout %x level %x bitcnt %x\n",
++		 meson_amvdec_read_dos(core, MREG_BUFFEROUT),
++		 meson_amvdec_read_dos(core, VLD_MEM_VIFIFO_LEVEL),
++		 meson_amvdec_read_dos(core, VIFF_BIT_CNT));
++	codec_mpeg12_sl_halt(core);
++	meson_amvdec_write_dos(core, MREG_BUFFEROUT, 0);
++	m->cur_first_field = false;
++	m->pair_pending = false;
++	sess->request_job.error = true;
++	meson_amvdec_request_signal(sess, sess->request_job.dst);
++}
++
++/* Before VDEC_1 is stopped: no timeout may touch the core after this. */
++static void codec_mpeg12_sl_pre_stop(struct amvdec_session *sess)
++{
++	struct codec_mpeg12_sl *m = sess->priv;
++
++	if (!m)
++		return;
++	atomic_set(&m->busy, 0);
++	cancel_delayed_work_sync(&m->timeout);
++}
++
+ static irqreturn_t codec_mpeg12_sl_threaded_isr(struct amvdec_session *sess)
+ {
+ 	struct codec_mpeg12_sl *m = sess->priv;
+@@ -418,6 +491,10 @@ static irqreturn_t codec_mpeg12_sl_threaded_isr(struct amvdec_session *sess)
+ 		meson_amvdec_read_dos(core, MREG_FATAL_ERROR));
+ 	if (!sess->request_job.dst)
+ 		return IRQ_HANDLED;
++	/* Lost to the timeout, or no request owes this interrupt. */
++	if (!atomic_xchg(&m->busy, 0))
++		return IRQ_HANDLED;
++	cancel_delayed_work(&m->timeout);
+ 	/*
+ 	 * First field in, the firmware wants the second.  Leave it parked on
+ 	 * that request: clearing BUFFEROUT is what resumes it.
+@@ -446,6 +523,7 @@ static irqreturn_t codec_mpeg12_sl_threaded_isr(struct amvdec_session *sess)
+ struct amvdec_codec_ops meson_amvdec_codec_mpeg12_sl_ops = {
+ 	.start = codec_mpeg12_sl_start,
+ 	.stop = codec_mpeg12_sl_stop,
++	.pre_stop = codec_mpeg12_sl_pre_stop,
+ 	.isr = codec_mpeg12_isr,
+ 	.threaded_isr = codec_mpeg12_sl_threaded_isr,
+ };

@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:39:07 +0100
+Subject: [PATCH 234/236] media: amlogic: amvdec: end VP9 sessions whose
+ firmware went silent
+
+A VP9 request whose firmware never reports a verdict, for instance a
+truncated frame left waiting in DECODE_BUFEMPTY, held the session: no
+later job could run and only the job watch noticed.
+
+Arm a watchdog whenever the firmware owes a verdict: when a request is
+released or resumed and when a picture is kicked after its header. It
+samples the firmware status, stream position and LCU every 250 ms and,
+once all three have stood still for two periods with the request's input
+queued, fails the session as every other VP9 request failure does.
+Everything runs under the codec lock with request_failed set, so a late
+interrupt is discarded, and the work is cancelled before the codec state
+is freed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../media/platform/amlogic/amvdec/codec_vp9.c | 111 ++++++++++++++++++
+ 1 file changed, 111 insertions(+)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_vp9.c b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+index b538ed484..1ba0ecab5 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_vp9.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+@@ -6,6 +6,7 @@
+  * VP9 request decoding.
+  */
+ 
++#include <linux/workqueue.h>
+ #include <media/v4l2-mem2mem.h>
+ #include <media/videobuf2-dma-contig.h>
+ 
+@@ -45,6 +46,13 @@
+ #define HEVC_DECODE_COUNT	HEVC_ASSIST_SCRATCH_M
+ #define HEVC_DECODE_SIZE	HEVC_ASSIST_SCRATCH_N
+ 
++/*
++ * A request is stalled once its firmware status, stream position and LCU
++ * have all stood still for VP9_STALL_SAMPLES periods with its input queued.
++ */
++#define VP9_STALL_PERIOD_MS	250
++#define VP9_STALL_SAMPLES	2
++
+ /* VP9 Constants */
+ #define LCU_SIZE		64
+ #define MAX_REF_PIC_NUM		24
+@@ -428,8 +436,20 @@ struct codec_vp9 {
+ 
+ 	struct vp9_frame *cur_frame;
+ 	struct vp9_frame *prev_frame;
++
++	/*
++	 * Stall watchdog, under @lock: armed while the firmware owes a verdict
++	 * on the request, off for good once the session stops.
++	 */
++	struct amvdec_session *sess;
++	struct delayed_work stall_work;
++	bool stall_armed, stall_off;
++	u32 stall_status, stall_shift, stall_lcu;
++	unsigned int stall_ticks;
+ };
+ 
++static void codec_vp9_stall_work(struct work_struct *work);
++
+ static void codec_vp9_guard_fail_session(struct amvdec_session *sess)
+ {
+ 	dev_err(sess->core->dev, "VP9 DMA guard changed; failing session\n");
+@@ -864,6 +884,8 @@ static int codec_vp9_start(struct amvdec_session *sess)
+ 		goto free_vp9;
+ 
+ 	vp9->request_size = true;
++	vp9->sess = sess;
++	INIT_DELAYED_WORK(&vp9->stall_work, codec_vp9_stall_work);
+ 	codec_vp9_hw_init(sess, vp9);
+ 	dev_dbg(core->dev, "request start size=0 mode=0 origin_shift=%u rpm_bytes=%u\n",
+ 		meson_amvdec_read_dos(core, HEVC_SHIFT_BYTE_COUNT), RPM_BUF_SIZE);
+@@ -887,6 +909,12 @@ static int codec_vp9_stop(struct amvdec_session *sess)
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 	struct vp9_frame *frame, *next;
+ 
++	mutex_lock(&vp9->lock);
++	vp9->stall_off = true;
++	vp9->stall_armed = false;
++	mutex_unlock(&vp9->lock);
++	cancel_delayed_work_sync(&vp9->stall_work);
++
+ 	mutex_lock(&vp9->lock);
+ 	list_for_each_entry_safe(frame, next, &vp9->ref_frames_list, list) {
+ 		list_del(&frame->list);
+@@ -1365,6 +1393,84 @@ static struct vp9_frame *codec_vp9_get_new_frame(struct amvdec_session *sess)
+ 	return new_frame;
+ }
+ 
++/* Under vp9->lock: the firmware now owes a verdict on the request. */
++static void codec_vp9_stall_arm(struct codec_vp9 *vp9)
++{
++	if (vp9->stall_off)
++		return;
++	vp9->stall_armed = true;
++	vp9->stall_status = U32_MAX;
++	vp9->stall_shift = U32_MAX;
++	vp9->stall_lcu = U32_MAX;
++	vp9->stall_ticks = 0;
++	mod_delayed_work(system_dfl_wq, &vp9->stall_work,
++			 msecs_to_jiffies(VP9_STALL_PERIOD_MS));
++}
++
++/* Under vp9->lock: the firmware has given its verdict. */
++static void codec_vp9_stall_disarm(struct codec_vp9 *vp9)
++{
++	vp9->stall_armed = false;
++	cancel_delayed_work(&vp9->stall_work);
++}
++
++/*
++ * A firmware that went silent on a request would otherwise hold the session
++ * until userspace stops it, with no job able to run.  Fail the session the
++ * way every other VP9 request failure does.
++ */
++static void codec_vp9_stall_work(struct work_struct *work)
++{
++	struct codec_vp9 *vp9 = container_of(to_delayed_work(work),
++					     struct codec_vp9, stall_work);
++	struct amvdec_session *sess = vp9->sess;
++	struct amvdec_core *core = sess->core;
++	u32 status, shift, lcu;
++
++	mutex_lock(&vp9->lock);
++	if (!vp9->stall_armed || vp9->stall_off || vp9->request_parked ||
++	    vp9->request_failed || !vp9->workspace_vaddr ||
++	    READ_ONCE(sess->should_stop) ||
++	    sess->m2m_ctx->out_q_ctx.q.error ||
++	    sess->m2m_ctx->cap_q_ctx.q.error) {
++		vp9->stall_armed = false;
++		goto unlock;
++	}
++
++	status = meson_amvdec_read_dos(core, VP9_DEC_STATUS_REG);
++	shift = meson_amvdec_read_dos(core, HEVC_SHIFT_BYTE_COUNT);
++	lcu = meson_amvdec_read_dos(core, HEVC_PARSER_LCU_START) & 0xffffff;
++	/* Moving, or nothing queued to work on: no stall. */
++	if (status != vp9->stall_status || shift != vp9->stall_shift ||
++	    lcu != vp9->stall_lcu ||
++	    !atomic_read(&sess->esparser_queued_bufs)) {
++		vp9->stall_status = status;
++		vp9->stall_shift = shift;
++		vp9->stall_lcu = lcu;
++		vp9->stall_ticks = 0;
++		goto rearm;
++	}
++	if (++vp9->stall_ticks < VP9_STALL_SAMPLES)
++		goto rearm;
++
++	dev_err(core->dev,
++		"request stall: status=%x shift=%u size=%u lcu=%x queued=%d cur=%d\n",
++		status, shift, meson_amvdec_read_dos(core, HEVC_DECODE_SIZE), lcu,
++		atomic_read(&sess->esparser_queued_bufs),
++		vp9->cur_frame ? (int)vp9->cur_frame->index : -1);
++	meson_amvdec_trace_dump(sess, "vp9 stall");
++	vp9->stall_armed = false;
++	vp9->request_failed = true;
++	meson_amvdec_abort(sess);
++	goto unlock;
++
++rearm:
++	mod_delayed_work(system_dfl_wq, &vp9->stall_work,
++			 msecs_to_jiffies(VP9_STALL_PERIOD_MS));
++unlock:
++	mutex_unlock(&vp9->lock);
++}
++
+ static void codec_vp9_show_existing_frame(struct codec_vp9 *vp9)
+ {
+ 	union rpm_param *param = &vp9->rpm_param;
+@@ -1473,6 +1579,7 @@ static void codec_vp9_process_frame(struct amvdec_session *sess)
+ 		vp9->cur_frame->vbuf->vb2_buf.timestamp,
+ 		 vp9->cur_frame->index, size, end, shift, vp9->cur_frame->show);
+ 	/* ask uCode to start decoding */
++	codec_vp9_stall_arm(vp9);
+ 	meson_amvdec_write_dos_action(core, VP9_DEC_STATUS_REG,
+ 				VP9_10B_DECODE_SLICE);
+ }
+@@ -2338,6 +2445,9 @@ void meson_amvdec_codec_vp9_request_input_ready(struct amvdec_session *sess, u32
+ 			meson_amvdec_write_dos_action(core, VP9_DEC_STATUS_REG, 0xff);
+ 		}
+ 	}
++	/* Resumed, or the first request: the firmware is searching it. */
++	if (!vp9->request_parked && !vp9->request_failed)
++		codec_vp9_stall_arm(vp9);
+ 	mutex_unlock(&vp9->lock);
+ }
+ 
+@@ -2380,6 +2490,7 @@ static irqreturn_t codec_vp9_threaded_isr(struct amvdec_session *sess)
+ 		f->done = 1;
+ 		vp9->frames_num--;
+ 		vp9->request_parked = true;
++		codec_vp9_stall_disarm(vp9);
+ 		meson_amvdec_codec_vp9_arm_restream(sess);
+ 		meson_amvdec_trace(sess, AMVDEC_TR_DONE,
+ 				   meson_amvdec_read_dos(core, HEVC_SHIFT_BYTE_COUNT),

@@ -23,6 +23,7 @@ case "${PROJECT}" in
     PKG_URL="https://github.com/chewitt/ffmpeg/archive/${PKG_VERSION}.tar.gz"
     PKG_FFMPEG_BRANCH="armsoc-9.0.2"
     PKG_SOURCE_NAME="ffmpeg-${PKG_VERSION}.tar.gz"
+    PKG_PATCH_DIRS+=" v4l2-request-recovery"
     ;;
   Generic)
     PKG_FFMPEG_REQUEST_DISABLE=""
