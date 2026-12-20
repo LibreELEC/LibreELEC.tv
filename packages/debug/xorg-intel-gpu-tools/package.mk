@@ -2,8 +2,8 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="xorg-intel-gpu-tools"
-PKG_VERSION="2.6"
-PKG_SHA256="5d5190debfec0ee1728430897f243d0afa271856c2cb5834a23b23f08be8d06e"
+PKG_VERSION="2.7"
+PKG_SHA256="71081f7119321a4918e76db1cb68c8b70b50efde61a3ceb650e927ce5fe61c0d"
 PKG_LICENSE="MIT"
 PKG_DEPENDS_TARGET="toolchain cairo elfutils kmod libdrm procps-ng systemd"
 PKG_SITE="https://gitlab.freedesktop.org/drm/igt-gpu-tools"
