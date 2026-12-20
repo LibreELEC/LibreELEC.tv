@@ -2,8 +2,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="asio"
-PKG_VERSION="1.39.0"
-PKG_SHA256="06ca7f46149eba3411a64e735e88afa206bd4f413ea9809ef0a24e0d511cff9b"
+PKG_VERSION="1.40.0"
+PKG_SHA256="aee211745049d48d8d762ac34a2545e9c4e80b70567ee407e628e553de71402d"
 PKG_LICENSE="BSL-1.0"
 PKG_SITE="http://think-async.com/Asio"
 PKG_URL="https://github.com/chriskohlhoff/asio/archive/asio-${PKG_VERSION//./-}.zip"
