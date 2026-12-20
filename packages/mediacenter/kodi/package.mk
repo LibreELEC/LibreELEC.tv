@@ -226,6 +226,14 @@ configure_package() {
     KODI_VAAPI="-DENABLE_VAAPI=OFF"
   fi
 
+  if listcontains "${GRAPHIC_DRIVERS}" "(nvidia|nvidia-ng)"; then
+    PKG_DEPENDS_TARGET+=" nv-codec-headers"
+    PKG_PATCH_DIRS+=" nvdec"
+    KODI_NVDEC="-DENABLE_NVDEC=ON"
+  else
+    KODI_NVDEC=""
+  fi
+
   if [ "${TARGET_ARCH}" = "x86_64" ]; then
     KODI_ARCH="-DWITH_CPU=${TARGET_ARCH}"
   else
@@ -280,6 +288,7 @@ configure_package() {
                          ${KODI_ARCH} \
                          ${KODI_NEON} \
                          ${KODI_VAAPI} \
+                         ${KODI_NVDEC} \
                          ${KODI_CEC} \
                          ${KODI_PLATFORM} \
                          ${KODI_SAMBA} \

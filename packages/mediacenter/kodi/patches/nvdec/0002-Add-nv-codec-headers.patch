@@ -1,0 +1,78 @@
+From 3724466fddd89bad5e69dbbb53541e62abfbfbb1 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 09:28:51 +0000
+Subject: [PATCH 02/12] Add nv-codec-headers
+
+---
+ tools/depends/target/Makefile                 |  5 +++--
+ .../depends/target/nv-codec-headers/Makefile  | 21 +++++++++++++++++++
+ .../nv-codec-headers/NV-CODEC-HEADERS-VERSION |  5 +++++
+ 3 files changed, 29 insertions(+), 2 deletions(-)
+ create mode 100644 tools/depends/target/nv-codec-headers/Makefile
+ create mode 100644 tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+
+diff --git a/tools/depends/target/Makefile b/tools/depends/target/Makefile
+index 36037f2..1dd16d2 100644
+--- a/tools/depends/target/Makefile
++++ b/tools/depends/target/Makefile
+@@ -94,8 +94,9 @@ ifeq ($(OS),linux)
+   LIBUUID = libuuid
+ 
+   ifeq ($(CPU),x86_64)
+-    DEPENDS += libva
++    DEPENDS += libva nv-codec-headers
+     LIBVA = libva
++    NVCODECHEADERS = nv-codec-headers
+   endif
+ 
+   ifneq (,$(findstring wayland,$(TARGET_PLATFORM)))
+@@ -154,7 +155,7 @@ crossguid: $(LIBUUID)
+ curl: brotli openssl nghttp2 $(ZLIB)
+ dbus: expat
+ exiv2: $(ICONV) $(ZLIB) expat
+-ffmpeg: $(ICONV) $(ZLIB) bzip2 openssl dav1d $(LIBVA)
++ffmpeg: $(ICONV) $(ZLIB) bzip2 openssl dav1d $(LIBVA) $(NVCODECHEADERS)
+ fontconfig: freetype2 expat $(ICONV) $(LIBUUID)
+ freetype2: bzip2 harfbuzz $(ZLIB)
+ gettext: $(ICONV)
+diff --git a/tools/depends/target/nv-codec-headers/Makefile b/tools/depends/target/nv-codec-headers/Makefile
+new file mode 100644
+index 0000000..961bd59
+--- /dev/null
++++ b/tools/depends/target/nv-codec-headers/Makefile
+@@ -0,0 +1,21 @@
++include ../../Makefile.include NV-CODEC-HEADERS-VERSION ../../download-files.include
++DEPS = ../../Makefile.include Makefile NV-CODEC-HEADERS-VERSION ../../download-files.include
++
++# Header-only, FFmpeg and Kodi load CUDA and NVDEC from the driver at runtime
++
++all: .installed-$(PLATFORM)
++
++.configured-$(PLATFORM): $(DEPS) | $(TARBALLS_LOCATION)/$(ARCHIVE).$(HASH_TYPE)
++	rm -rf $(PLATFORM)/*; mkdir -p $(PLATFORM)
++	cd $(PLATFORM); $(ARCHIVE_TOOL) $(ARCHIVE_TOOL_FLAGS) $(TARBALLS_LOCATION)/$(ARCHIVE)
++	touch $@
++
++.installed-$(PLATFORM): .configured-$(PLATFORM)
++	$(MAKE) -C $(PLATFORM) PREFIX=$(PREFIX) install
++	touch $@
++
++clean:
++	rm -f .installed-$(PLATFORM) .configured-$(PLATFORM)
++
++distclean:
++	rm -rf $(PLATFORM) .installed-$(PLATFORM) .configured-$(PLATFORM)
+diff --git a/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION b/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+new file mode 100644
+index 0000000..e466ebf
+--- /dev/null
++++ b/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+@@ -0,0 +1,5 @@
++LIBNAME=nv-codec-headers
++VERSION=12.1.14.0
++BASE_URL=https://github.com/FFmpeg/nv-codec-headers/releases/download/n$(VERSION)
++ARCHIVE=$(LIBNAME)-$(VERSION).tar.gz
++SHA512=2b70becf2896a2bb1d1fe06a7e12245c69c34eb67592bb30fa64784063de0b952f9b066ab74c01aec4caca301fe7a3ecc615eeec919f23f6a5fafeff2ada6c18
+-- 
+2.47.3
+

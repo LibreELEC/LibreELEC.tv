@@ -1,0 +1,30 @@
+From b66746073a2d506277d7a57e59277eb6754cb475 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 23:04:27 +0000
+Subject: [PATCH 12/12] X11: register NVDEC with EGL too
+
+Kodi stays on EGL on X11 when VAAPI works there, as it does on NVIDIA
+with nvidia-vaapi-driver, and NVDEC was only registered with GLX.
+---
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index 17faeb1..ff2d6be 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -316,6 +316,11 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+     success = m_pGLContext->Refresh(force, m_screen, m_glWindow, m_newGlContext);
+     if (success)
+     {
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
++      // Kodi stays on EGL when VAAPI works, e.g. with nvidia-vaapi-driver
++      if (NVDEC::CDecoder::Register(static_cast<CGLContextEGL*>(m_pGLContext)->m_eglDisplay))
++        CRendererNVDECGL::Register();
++#endif
+       if (!isNvidia)
+       {
+         m_vaapiProxy.reset(VaapiProxyCreate());
+-- 
+2.47.3
+

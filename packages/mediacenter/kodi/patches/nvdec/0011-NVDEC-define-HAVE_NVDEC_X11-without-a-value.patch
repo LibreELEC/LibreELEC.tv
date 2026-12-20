@@ -1,0 +1,29 @@
+From c0094b998063a3a7808031fb3cfe51eafd2118bb Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 22:51:54 +0000
+Subject: [PATCH 11/12] NVDEC: define HAVE_NVDEC_X11 without a value
+
+Binary add-ons get ARCH_DEFINES as one string, and a NAME=value define
+at its start took the rest of the string as its value.
+
+Co-authored-by: kel-mo <2687125+kel-mo@users.noreply.github.com>
+---
+ cmake/platform/linux/x11.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 5455220..d594a7f 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -8,7 +8,7 @@ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   option(ENABLE_NVDEC_X11 "Enable NVDEC support on X11?" ON)
+   if(ENABLE_NVDEC_X11)
+     list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+-    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11=1)
++    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11)
+   endif()
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+-- 
+2.47.3
+

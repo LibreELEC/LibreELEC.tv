@@ -1,0 +1,27 @@
+From 626001a0b1c8521e3a96931062672bb8e4b7ca78 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 23:16:54 +0000
+Subject: [PATCH 05/12] VDPAU: check the buffer type in ConfigChanged
+
+---
+ .../VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp  | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
+index 47d973d..715c66b 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
+@@ -70,6 +70,10 @@ bool CRendererVDPAU::Configure(const VideoPicture &picture, float fps, unsigned
+ bool CRendererVDPAU::ConfigChanged(const VideoPicture &picture)
+ {
+   CVdpauRenderPicture *pic = dynamic_cast<CVdpauRenderPicture*>(picture.videoBuffer);
++  // a buffer from another decoder, e.g. NVDEC after a stream change
++  if (!pic)
++    return true;
++
+   if (pic->procPic.isYuv && !m_isYuv)
+     return true;
+ 
+-- 
+2.47.3
+
