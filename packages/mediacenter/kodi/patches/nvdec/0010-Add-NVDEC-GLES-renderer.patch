@@ -1,0 +1,344 @@
+From 32ca0f851cddd470b830ef954919b5ccb5c6955f Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 11:25:02 +0000
+Subject: [PATCH 10/12] Add NVDEC GLES renderer
+
+Uses the same CUDA-GL interop as the GL renderer. Registered on Wayland and
+GBM with OpenGL ES.
+---
+ cmake/platform/linux/gbm.cmake                |   3 +-
+ cmake/platform/linux/wayland.cmake            |   3 +-
+ .../VideoPlayer/DVDCodecs/Video/NVDEC.cpp     |  15 +-
+ .../VideoRenderers/HwDecRender/CMakeLists.txt |   4 +
+ .../HwDecRender/RendererNVDECGLES.cpp         | 130 ++++++++++++++++++
+ .../HwDecRender/RendererNVDECGLES.h           |  42 ++++++
+ .../windowing/gbm/WinSystemGbmGLESContext.cpp |  10 ++
+ .../WinSystemWaylandEGLContextGLES.cpp        |  10 ++
+ 8 files changed, 211 insertions(+), 6 deletions(-)
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+
+diff --git a/cmake/platform/linux/gbm.cmake b/cmake/platform/linux/gbm.cmake
+index 4a721b2..1276a22 100644
+--- a/cmake/platform/linux/gbm.cmake
++++ b/cmake/platform/linux/gbm.cmake
+@@ -1,9 +1,8 @@
+ list(APPEND PLATFORM_REQUIRED_DEPS GBM LibDRM>=2.4.95 LibInput Xkbcommon UDEV LibDisplayInfo)
+-list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
++list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI NVDEC)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/cmake/platform/linux/wayland.cmake b/cmake/platform/linux/wayland.cmake
+index 3e4faaf..2b72e93 100644
+--- a/cmake/platform/linux/wayland.cmake
++++ b/cmake/platform/linux/wayland.cmake
+@@ -1,9 +1,8 @@
+ list(APPEND PLATFORM_REQUIRED_DEPS WaylandProtocols>=1.7 Waylandpp>=0.2.2 LibDRM>=2.4.95 Xkbcommon>=0.4.1)
+-list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
++list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI NVDEC)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+index 20ceb99..b594f52 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+@@ -112,10 +112,21 @@ std::optional<int> ToDeviceIndex(CUdevice device)
+ 
+ bool IsSupportedSwFormat(AVPixelFormat fmt)
+ {
+-  // Two-plane layouts the GL renderer handles with its NV12 shader.
++  // Two-plane layouts the renderers handle with their NV12 shader.
+   return fmt == AV_PIX_FMT_NV12 || fmt == AV_PIX_FMT_P010 || fmt == AV_PIX_FMT_P016;
+ }
+ 
++//! The 16-bit textures for more than 8 bits are an extension in OpenGL ES.
++bool IsSupportedByRenderer(AVPixelFormat fmt)
++{
++#if defined(HAS_GLES)
++  return fmt == AV_PIX_FMT_NV12 ||
++         CServiceBroker::GetRenderSystem()->IsExtSupported("GL_EXT_texture_norm16");
++#else
++  return true;
++#endif
++}
++
+ CuvidFunctions* GetCuvidFunctions()
+ {
+   static CuvidFunctions* functions = []() -> CuvidFunctions*
+@@ -456,7 +467,7 @@ bool CDecoder::Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum A
+   }
+ 
+   auto* frames = reinterpret_cast<AVHWFramesContext*>(framesRef->data);
+-  if (!IsSupportedSwFormat(frames->sw_format))
++  if (!IsSupportedSwFormat(frames->sw_format) || !IsSupportedByRenderer(frames->sw_format))
+   {
+     CLog::Log(LOGINFO, "NVDEC: unsupported surface format {}",
+               av_get_pix_fmt_name(frames->sw_format));
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+index f946795..207337c 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+@@ -27,6 +27,10 @@ if(TARGET ${APP_NAME_LC}::NVDEC)
+     list(APPEND SOURCES RendererNVDECGL.cpp)
+     list(APPEND HEADERS RendererNVDECGL.h)
+   endif()
++  if(TARGET ${APP_NAME_LC}::OpenGLES)
++    list(APPEND SOURCES RendererNVDECGLES.cpp)
++    list(APPEND HEADERS RendererNVDECGLES.h)
++  endif()
+ endif()
+ 
+ if(TARGET ${APP_NAME_LC}::VDPAU)
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+new file mode 100644
+index 0000000..f311bd2
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+@@ -0,0 +1,130 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "RendererNVDECGLES.h"
++
++#include "../RenderFactory.h"
++
++#include <algorithm>
++
++using namespace NVDEC;
++
++CBaseRenderer* CRendererNVDECGLES::Create(CVideoBuffer* buffer)
++{
++  if (dynamic_cast<CVideoBufferNVDEC*>(buffer))
++    return new CRendererNVDECGLES();
++  return nullptr;
++}
++
++void CRendererNVDECGLES::Register()
++{
++  if (GetCudaFunctions())
++    VIDEOPLAYER::CRendererFactory::RegisterRenderer("nvdec", CRendererNVDECGLES::Create);
++}
++
++CRendererNVDECGLES::~CRendererNVDECGLES()
++{
++  // renderer destruction runs on the render thread with the GL context current
++  for (int i = 0; i < NUM_BUFFERS; ++i)
++    DeleteTexture(i);
++}
++
++bool CRendererNVDECGLES::Configure(const VideoPicture& picture, float fps, unsigned int orientation)
++{
++  if (!dynamic_cast<CVideoBufferNVDEC*>(picture.videoBuffer))
++    return false;
++
++  m_interopFailed = false;
++  return CLinuxRendererGLES::Configure(picture, fps, orientation);
++}
++
++bool CRendererNVDECGLES::CreateTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  YuvImage& im = buf.image;
++  CYuvPlane(&planes)[YuvImage::MAX_PLANES] = buf.fields[0];
++
++  DeleteTexture(index);
++
++  im = {};
++  std::ranges::fill(planes, CYuvPlane{});
++  im.height = m_sourceHeight;
++  im.width = m_sourceWidth;
++  im.cshift_x = 1;
++  im.cshift_y = 1;
++
++  // The real textures are created on first upload, once the surface format is known.
++  planes[0].id = 1;
++
++  return true;
++}
++
++void CRendererNVDECGLES::DeleteTexture(int index)
++{
++  ReleaseBuffer(index);
++  m_cudaTextures[index].Release();
++
++  CPictureBuffer& buf = m_buffers[index];
++  buf.loaded = false;
++  buf.fields[FIELD_FULL][0].id = 0;
++  buf.fields[FIELD_FULL][1].id = 0;
++  buf.fields[FIELD_FULL][2].id = 0;
++}
++
++bool CRendererNVDECGLES::UploadTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  auto* buffer = dynamic_cast<CVideoBufferNVDEC*>(buf.videoBuffer);
++  if (!buffer)
++    return false;
++
++  // Render() calls this on every pass, copy each frame only once.
++  if (buf.loaded)
++  {
++    CalculateTextureSourceRects(index, 3);
++    return true;
++  }
++
++  if (m_interopFailed)
++    return false;
++
++  // Same filter UpdateVideoFilter() would have set, it doesn't run again for new textures.
++  const GLint filter = m_scalingMethod == VS_SCALINGMETHOD_NEAREST ? GL_NEAREST : GL_LINEAR;
++  CNVDECTextures& textures = m_cudaTextures[index];
++  if (!textures.Upload(*buffer, filter))
++  {
++    SetInteropFailed();
++    m_interopFailed = true;
++    return false;
++  }
++
++  const AVFrame* frame = buffer->GetFrame();
++  CYuvPlane(&planes)[3] = buf.fields[0];
++
++  planes[0].texwidth = frame->width;
++  planes[0].texheight = frame->height;
++  // Same rounding as the textures.
++  planes[1].texwidth = (frame->width + 1) / 2;
++  planes[1].texheight = (frame->height + 1) / 2;
++  planes[2].texwidth = planes[1].texwidth;
++  planes[2].texheight = planes[1].texheight;
++
++  for (int p = 0; p < 3; ++p)
++  {
++    planes[p].pixpertex_x = 1;
++    planes[p].pixpertex_y = 1;
++  }
++
++  planes[0].id = textures.GetId(0);
++  planes[1].id = textures.GetId(1);
++  planes[2].id = textures.GetId(1);
++
++  buf.loaded = true;
++  CalculateTextureSourceRects(index, 3);
++  return true;
++}
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+new file mode 100644
+index 0000000..6979ef3
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+@@ -0,0 +1,42 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#pragma once
++
++#include "NVDECTextures.h"
++#include "cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h"
++
++/*!
++ * \brief GLES renderer for NVDEC frames.
++ */
++class CRendererNVDECGLES : public CLinuxRendererGLES
++{
++public:
++  CRendererNVDECGLES() = default;
++  ~CRendererNVDECGLES() override;
++
++  static CBaseRenderer* Create(CVideoBuffer* buffer);
++  static void Register();
++
++  bool Configure(const VideoPicture& picture, float fps, unsigned int orientation) override;
++
++protected:
++  bool LoadShadersHook() override { return false; }
++  bool RenderHook(int idx) override { return false; }
++
++  // textures
++  bool UploadTexture(int index) override;
++  void DeleteTexture(int index) override;
++  bool CreateTexture(int index) override;
++
++  EShaderFormat GetShaderFormat() override { return SHADER_NV12_RRG; }
++
++private:
++  NVDEC::CNVDECTextures m_cudaTextures[NUM_BUFFERS];
++  bool m_interopFailed = false;
++};
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+index ba9c7b2..84047b6 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -42,6 +42,11 @@ extern "C"
+ 
+ #include <gbm.h>
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h"
++#endif
++
+ using namespace KODI::WINDOWING::GBM;
+ 
+ using namespace std::chrono_literals;
+@@ -91,6 +96,11 @@ bool CWinSystemGbmGLESContext::InitWindowSystem()
+     GBM::VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGLES::Register();
++#endif
++
+   CRendererDRMPRIMEGLES::Register();
+   CRendererDRMPRIME::Register();
+   CDVDVideoCodecDRMPRIME::Register();
+diff --git a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
+index f753c92..37e76fb 100644
+--- a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
++++ b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
+@@ -24,6 +24,11 @@
+ #include "utils/log.h"
+ #include "windowing/WindowSystemFactory.h"
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h"
++#endif
++
+ using namespace KODI::WINDOWING::WAYLAND;
+ 
+ void CWinSystemWaylandEGLContextGLES::Register()
+@@ -62,6 +67,11 @@ bool CWinSystemWaylandEGLContextGLES::InitWindowSystem()
+     WAYLAND::VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGLES::Register();
++#endif
++
+   CBufferObjectFactory::ClearBufferObjects();
+ #if defined(HAVE_LINUX_MEMFD) && defined(HAVE_LINUX_UDMABUF)
+   CUDMABufferObject::Register();
+-- 
+2.47.3
+

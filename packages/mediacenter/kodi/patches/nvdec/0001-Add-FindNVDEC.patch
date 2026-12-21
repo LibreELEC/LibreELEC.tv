@@ -1,0 +1,87 @@
+From 7256ac04e23c5777c86f08493fc884a60a6ee62a Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Sun, 1 Nov 2026 04:53:14 +0000
+Subject: [PATCH 01/12] Add FindNVDEC
+
+Finds the ffnvcodec headers, which load CUDA and NVDEC from the NVIDIA
+driver at runtime, so there is no build or link dependency on the CUDA
+toolkit. Optional for GL builds on X11, Wayland and GBM.
+---
+ cmake/modules/FindNVDEC.cmake      | 38 ++++++++++++++++++++++++++++++
+ cmake/platform/linux/wayland.cmake |  1 +
+ cmake/platform/linux/x11.cmake     |  2 +-
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+ create mode 100644 cmake/modules/FindNVDEC.cmake
+
+diff --git a/cmake/modules/FindNVDEC.cmake b/cmake/modules/FindNVDEC.cmake
+new file mode 100644
+index 0000000..607fd2e
+--- /dev/null
++++ b/cmake/modules/FindNVDEC.cmake
+@@ -0,0 +1,38 @@
++#.rst:
++# FindNVDEC
++# ---------
++# Finds the ffnvcodec headers used to load CUDA/NVDEC from the NVIDIA driver at
++# runtime (no CUDA toolkit or link-time dependency).
++#
++# This will define the following target:
++#
++#   ${APP_NAME_LC}::NVDEC - interface target with HAVE_NVDEC
++
++if(NOT TARGET ${APP_NAME_LC}::NVDEC)
++  # The oldest version FFmpeg 9 accepts, older ones also lack AV1 used by the decoder.
++  set(FFNVCODEC_MIN_VERSION 11.1.5.3)
++
++  find_package(PkgConfig QUIET)
++  if(PKG_CONFIG_FOUND)
++    pkg_check_modules(PC_FFNVCODEC ffnvcodec>=${FFNVCODEC_MIN_VERSION} QUIET)
++  endif()
++
++  find_path(FFNVCODEC_INCLUDE_DIR NAMES ffnvcodec/dynlink_loader.h
++                                  HINTS ${PC_FFNVCODEC_INCLUDEDIR})
++
++  include(FindPackageHandleStandardArgs)
++  find_package_handle_standard_args(NVDEC REQUIRED_VARS FFNVCODEC_INCLUDE_DIR PC_FFNVCODEC_VERSION
++                                          VERSION_VAR PC_FFNVCODEC_VERSION)
++
++  if(NVDEC_FOUND)
++    add_library(${APP_NAME_LC}::NVDEC INTERFACE IMPORTED GLOBAL)
++    set_target_properties(${APP_NAME_LC}::NVDEC PROPERTIES
++                          INTERFACE_INCLUDE_DIRECTORIES "${FFNVCODEC_INCLUDE_DIR}"
++                          INTERFACE_COMPILE_DEFINITIONS HAVE_NVDEC)
++    # The define is also needed by the windowing code that registers the decoder.
++    add_compile_definitions(HAVE_NVDEC)
++    include_directories(SYSTEM ${FFNVCODEC_INCLUDE_DIR})
++  endif()
++
++  mark_as_advanced(FFNVCODEC_INCLUDE_DIR)
++endif()
+diff --git a/cmake/platform/linux/wayland.cmake b/cmake/platform/linux/wayland.cmake
+index 92c1616..3e4faaf 100644
+--- a/cmake/platform/linux/wayland.cmake
++++ b/cmake/platform/linux/wayland.cmake
+@@ -3,6 +3,7 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
++  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 99884b6..5f9706b 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -3,7 +3,7 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU)
++  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+ endif()
+-- 
+2.47.3
+

@@ -1,0 +1,55 @@
+From 375ea3117f25f8d137f770429088d9e5221489af Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 11:04:33 +0000
+Subject: [PATCH 08/12] Add ENABLE_NVDEC_X11
+
+Allows leaving NVDEC out on X11 in a build that also targets Wayland or GBM.
+---
+ cmake/platform/linux/x11.cmake               | 8 +++++++-
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp | 4 ++--
+ 2 files changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 5f9706b..5455220 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -3,7 +3,13 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU NVDEC)
++  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU)
++
++  option(ENABLE_NVDEC_X11 "Enable NVDEC support on X11?" ON)
++  if(ENABLE_NVDEC_X11)
++    list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
++    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11=1)
++  endif()
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+ endif()
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index 3544e86..17faeb1 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -28,7 +28,7 @@
+ #include "windowing/GraphicContext.h"
+ #include "windowing/WindowSystemFactory.h"
+ 
+-#if defined(HAVE_NVDEC)
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
+ #include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
+ #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h"
+ #endif
+@@ -350,7 +350,7 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+   {
+     VDPAURegister();
+     VDPAURegisterRender();
+-#if defined(HAVE_NVDEC)
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
+     if (NVDEC::CDecoder::Register())
+       CRendererNVDECGL::Register();
+ #endif
+-- 
+2.47.3
+
