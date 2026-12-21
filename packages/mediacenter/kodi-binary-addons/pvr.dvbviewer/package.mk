@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.dvbviewer"
-PKG_VERSION="21.1.3-Omega"
-PKG_SHA256="9e567eb074b885621266d2eb1e67e79a19f47ef503aad110d9bf92ba2bd75084"
+PKG_VERSION="21.2.0-Omega"
+PKG_SHA256="7d39870458226cffd6719e9685ee893afc6290c8d151aeb394fda8ffe85370da"
 PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL"
