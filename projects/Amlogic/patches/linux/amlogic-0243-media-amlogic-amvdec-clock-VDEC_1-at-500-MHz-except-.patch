@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:49:56 +0100
+Subject: [PATCH 243/244] media: amlogic: amvdec: clock VDEC_1 at 500 MHz
+ except for H.264
+
+VDEC_1 ran at 666.67 MHz for every codec. The vendor kernel powers it up
+at 500 MHz (vdec_poweron() -> vdec_clock_hi_enable()) and only its H.264
+decoder asks for more, 3840x2160 at 60 fps on 4K-capable SoCs. Its
+multi-instance MPEG-1/2 and MPEG-4 decoders keep 500 MHz, and its
+single-instance MPEG-1/2 and VC-1 decoders scale down to at most 333 MHz
+up to 1080p60 (media_clock clks_for_formats), the largest size these
+formats have here.
+
+Clock MPEG-1/2, MPEG-4 and VC-1 sessions at 500 MHz (fclk_div4), which is
+never below a rate the vendor uses for the same stream, and keep
+666.67 MHz for H.264. The vdec_1_full_rate parameter restores 666.67 MHz
+for every codec.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../media/platform/amlogic/amvdec/amvdec_1.c  | 28 +++++++++++++++++--
+ 1 file changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec_1.c b/drivers/media/platform/amlogic/amvdec/amvdec_1.c
+index 321d54195..19d1d0037 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec_1.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec_1.c
+@@ -9,6 +9,7 @@
+ #include <linux/firmware.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
++#include <linux/module.h>
+ 
+ #include "amvdec_1.h"
+ #include "amvdec_helpers.h"
+@@ -27,6 +28,14 @@
+ /* G12A, G12B and SM1 use DMC ambus channel 5 for VDEC_1. */
+ #define DMC_REQ_VDEC_1		BIT(21)
+ 
++#define VDEC_1_RATE_FULL	666666666	/* fclk_div3 */
++#define VDEC_1_RATE_DEFAULT	500000000	/* fclk_div4 */
++
++static bool vdec_1_full_rate;
++module_param(vdec_1_full_rate, bool, 0644);
++MODULE_PARM_DESC(vdec_1_full_rate,
++		 "Clock VDEC_1 at 666.67 MHz for every codec, not only for H.264");
++
+ /* Reset VLD, VLD_PART, VFIFO, MC, DBLK and PIC_DC with the DMC port parked. */
+ #define DOS_SW_RESET0_VDEC_1_QUIESCE					\
+ 	(BIT(3) | BIT(4) | BIT(5) | BIT(7) | BIT(8) | BIT(9))
+@@ -331,14 +340,29 @@ static int amvdec_1_stop(struct amvdec_session *sess)
+ 	return 0;
+ }
+ 
++/*
++ * The vendor powers VDEC_1 up at 500 MHz (vdec_poweron() ->
++ * vdec_clock_hi_enable()).  Only its H.264 decoder asks for more, 3840x2160
++ * at 60 fps on 4K-capable SoCs.  Its multi-instance MPEG-1/2 and MPEG-4
++ * decoders stay at 500 MHz, and its single-instance MPEG-1/2 and VC-1
++ * decoders scale down to at most 333 MHz up to 1080p60, which is as large
++ * as these formats go here.
++ */
++static unsigned long amvdec_1_rate(struct amvdec_session *sess)
++{
++	if (READ_ONCE(vdec_1_full_rate) ||
++	    sess->fmt_out->pixfmt == V4L2_PIX_FMT_H264_SLICE)
++		return VDEC_1_RATE_FULL;
++	return VDEC_1_RATE_DEFAULT;
++}
++
+ static int amvdec_1_start(struct amvdec_session *sess)
+ {
+ 	int ret;
+ 	struct amvdec_core *core = sess->core;
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+ 
+-	/* Configure the vdec clk to the maximum available */
+-	clk_set_rate(core->amvdec_1_clk, 666666666);
++	clk_set_rate(core->amvdec_1_clk, amvdec_1_rate(sess));
+ 	ret = clk_prepare_enable(core->amvdec_1_clk);
+ 	if (ret)
+ 		return ret;
+-- 
+2.56.1
+

@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:50:56 +0100
+Subject: [PATCH 244/244] media: amlogic: amvdec: clock the HEVC core at 500
+ MHz for HD VP9
+
+The HEVC core ran at 666.67 MHz for every stream. The vendor kernel
+clocks it from its rate tables (media_clock clks_for_formats, which list
+GXBB, GXL and GXM): VP9 up to 1920x1088 runs at no more than 333 MHz
+even at 120 fps, while HEVC at 1080p60 already asks for 600 MHz.
+
+On the SoCs with a single HEVC clock, clock VP9 sessions up to 1920x1088
+at 500 MHz (fclk_div4), never below a rate the vendor uses for the same
+stream, and keep 666.67 MHz for HEVC and larger VP9. The hevc_full_rate
+parameter restores 666.67 MHz.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../platform/amlogic/amvdec/amvdec_hevc.c     | 28 ++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec_hevc.c b/drivers/media/platform/amlogic/amvdec/amvdec_hevc.c
+index 83a7118a2..e649747cc 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec_hevc.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec_hevc.c
+@@ -9,6 +9,7 @@
+ #include <linux/clk.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
++#include <linux/module.h>
+ #include <linux/reset.h>
+ 
+ #include "amvdec_1.h"
+@@ -411,13 +412,38 @@ static int amvdec_hevc_stop(struct amvdec_session *sess)
+ 	return 0;
+ }
+ 
++#define HEVC_RATE_FULL		666666666	/* fclk_div3 */
++#define HEVC_RATE_VP9_HD	500000000	/* fclk_div4 */
++
++static bool hevc_full_rate;
++module_param(hevc_full_rate, bool, 0644);
++MODULE_PARM_DESC(hevc_full_rate,
++		 "Clock the HEVC core at 666.67 MHz for VP9 up to 1080p too");
++
++/*
++ * The vendor clocks the HEVC core from its rate tables (media_clock
++ * clks_for_formats, which lists GXBB, GXL and GXM): VP9 up to 1920x1088
++ * runs at no more than 333 MHz even at 120 fps, while HEVC at 1080p60
++ * already asks for 600 MHz.  Clock VP9 up to 1920x1088 at 500 MHz on the
++ * SoCs with a single HEVC clock and keep everything else at 666.67 MHz.
++ */
++static unsigned long amvdec_hevc_rate(struct amvdec_session *sess)
++{
++	if (!READ_ONCE(hevc_full_rate) &&
++	    sess->core->platform->revision < AMVDEC_REVISION_G12A &&
++	    sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9_FRAME &&
++	    sess->width * sess->height <= 1920 * 1088)
++		return HEVC_RATE_VP9_HD;
++	return HEVC_RATE_FULL;
++}
++
+ static int __vdec_hevc_start(struct amvdec_session *sess)
+ {
+ 	int ret;
+ 	struct amvdec_core *core = sess->core;
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+ 
+-	clk_set_rate(core->amvdec_hevc_clk, 666666666);
++	clk_set_rate(core->amvdec_hevc_clk, amvdec_hevc_rate(sess));
+ 	ret = clk_prepare_enable(core->amvdec_hevc_clk);
+ 	if (ret) {
+ 		if (core->platform->revision == AMVDEC_REVISION_G12A ||
+-- 
+2.56.1
+
