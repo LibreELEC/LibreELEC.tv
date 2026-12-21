@@ -115,6 +115,11 @@ makeinstall_target() {
     ln -sf libcuda.so.${PKG_VERSION} ${INSTALL}/usr/lib/libcuda.so.1
     ln -sf libcuda.so.1              ${INSTALL}/usr/lib/libcuda.so
 
+  # PTX JIT compiler
+    cp -P libnvidia-ptxjitcompiler.so.${PKG_VERSION} ${INSTALL}/usr/lib
+    ln -sf libnvidia-ptxjitcompiler.so.${PKG_VERSION} ${INSTALL}/usr/lib/libnvidia-ptxjitcompiler.so.1
+    ln -sf libnvidia-ptxjitcompiler.so.1              ${INSTALL}/usr/lib/libnvidia-ptxjitcompiler.so
+
   # nvcuvid
   mkdir -p ${INSTALL}/usr/lib
     cp -P libnvcuvid.so.${PKG_VERSION}  ${INSTALL}/usr/lib/
