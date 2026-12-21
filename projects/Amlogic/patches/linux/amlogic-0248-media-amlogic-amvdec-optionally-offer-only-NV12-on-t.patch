@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 13:24:31 +0100
+Subject: [PATCH 248/249] media: amlogic: amvdec: optionally offer only NV12 on
+ the CAPTURE queue
+
+Add fbc_formats (default on). Off, the compressed CAPTURE formats AM21B
+and AM21C are neither enumerated nor accepted, so every stream decodes
+to NV12 as on a SoC without them, including 10-bit streams, which
+userspace otherwise decodes to the compressed format itself and which
+fbc_default therefore cannot keep in NV12. This is a fallback for a
+display path that cannot show compressed frames, without rebuilding.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../media/platform/amlogic/amvdec/amvdec.c    | 39 +++++++++++++++++--
+ 1 file changed, 35 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec.c b/drivers/media/platform/amlogic/amvdec/amvdec.c
+index b624fbef6..212667cff 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec.c
+@@ -642,12 +642,34 @@ find_format(const struct amvdec_format *fmts, u32 size, u32 pixfmt)
+ 	return NULL;
+ }
+ 
++/*
++ * Whether the compressed CAPTURE formats (AM21B, AM21C) are offered where
++ * the SoC has them. Without them every stream decodes to NV12, 10-bit
++ * streams downsampled to 8 bits, as on a SoC that has none. Read when a
++ * session negotiates its CAPTURE format.
++ */
++static bool fbc_formats = true;
++module_param(fbc_formats, bool, 0644);
++MODULE_PARM_DESC(fbc_formats,
++		 "Offer the compressed CAPTURE formats where the SoC has them (default: yes; no: NV12 only)");
++
++static bool vdec_pixfmt_cap_offered(u32 pixfmt_cap)
++{
++	return READ_ONCE(fbc_formats) ||
++	       (pixfmt_cap != V4L2_PIX_FMT_AM21B &&
++		pixfmt_cap != V4L2_PIX_FMT_AM21C);
++}
++
+ static unsigned int
+ vdec_supports_pixfmt_cap(const struct amvdec_format *fmt_out, u32 pixfmt_cap)
+ {
+ 	int i;
+ 
+-	for (i = 0; fmt_out->pixfmts_cap[i]; i++)
++	if (!vdec_pixfmt_cap_offered(pixfmt_cap))
++		return 0;
++
++	for (i = 0; i < ARRAY_SIZE(fmt_out->pixfmts_cap) &&
++		    fmt_out->pixfmts_cap[i]; i++)
+ 		if (fmt_out->pixfmts_cap[i] == pixfmt_cap)
+ 			return 1;
+ 
+@@ -890,11 +912,20 @@ static int vdec_enum_fmt(struct file *file, void *fh, struct v4l2_fmtdesc *f)
+ 		f->pixelformat = fmt_out->pixfmt;
+ 		f->flags = fmt_out->flags;
+ 	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
++		unsigned int i, n = 0;
++
+ 		fmt_out = sess->fmt_out;
+-		if (f->index >= 4 || !fmt_out->pixfmts_cap[f->index])
+-			return -EINVAL;
++		for (i = 0; i < ARRAY_SIZE(fmt_out->pixfmts_cap) &&
++			    fmt_out->pixfmts_cap[i]; i++) {
++			if (!vdec_pixfmt_cap_offered(fmt_out->pixfmts_cap[i]))
++				continue;
++			if (n++ == f->index) {
++				f->pixelformat = fmt_out->pixfmts_cap[i];
++				return 0;
++			}
++		}
+ 
+-		f->pixelformat = fmt_out->pixfmts_cap[f->index];
++		return -EINVAL;
+ 	} else {
+ 		return -EINVAL;
+ 	}
+-- 
+2.56.1
+

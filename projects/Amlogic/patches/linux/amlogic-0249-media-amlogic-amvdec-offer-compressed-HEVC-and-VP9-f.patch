@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 13:24:47 +0100
+Subject: [PATCH 249/249] media: amlogic: amvdec: offer compressed HEVC and VP9
+ frames on GXL
+
+GXL has both halves of the compressed frame path GXM uses. In the
+vendor kernel its HEVC decoder stores compressed frames from GXL on and
+its VP9 decoder always does, both by default without an NV12 double
+write; its display marks AFBC support on every layer of all pre-G12A
+VPPs and programs 10-bit compressed frames the same way on GXL and GXM.
+Here GXL already writes the same non-MMU compressed frames as 10-bit
+references through the code GXM uses, and meson-drm's compressed VD1
+path has no GXM-only condition.
+
+Offer AM21B for HEVC and VP9 on GXL. 10-bit streams then reach the
+display with 10-bit precision, and above 1080p fbc_default selects the
+compressed format as on GXM (4K60). Untested on GXL hardware:
+meson_amvdec.fbc_formats=0 restores NV12-only output.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/media/platform/amlogic/amvdec/amvdec_platform.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec_platform.c b/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
+index 7cefcd279..fb14822f6 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
+@@ -127,7 +127,8 @@ static const struct amvdec_format amvdec_formats_gxl[] = {
+ 		.vdec_ops = &meson_amvdec_hevc_ops,
+ 		.codec_ops = &meson_amvdec_codec_hevc_ops,
+ 		.firmware_path = "meson/vdec/gxl_hevc.bin",
+-		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
++		.pixfmts_cap = { V4L2_PIX_FMT_NV12M,
++				 V4L2_PIX_FMT_AM21B, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED,
+ 	}, {
+ 		.pixfmt = V4L2_PIX_FMT_MPEG2_SLICE,
+@@ -171,7 +172,8 @@ static const struct amvdec_format amvdec_formats_gxl[] = {
+ 		.vdec_ops = &meson_amvdec_hevc_ops,
+ 		.codec_ops = &meson_amvdec_codec_vp9_ops,
+ 		.firmware_path = "meson/vdec/gxl_vp9.bin",
+-		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
++		.pixfmts_cap = { V4L2_PIX_FMT_NV12M,
++				 V4L2_PIX_FMT_AM21B, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED,
+ 	},
+ };
+-- 
+2.56.1
+

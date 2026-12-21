@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 02:48:30 +0100
+Subject: [PATCH 245/249] media: amlogic: amvdec: export VP9 basic-layout
+ compressed frames on GXM
+
+GXM decodes VP9 profile 2 into compressed reference frames and then
+downsamples them to 8-bit NV12 through the SAO double write, so 10-bit
+VP9 reaches the display with 8-bit precision. HEVC on GXM already
+offers AM21B, the basic compressed layout that the GXM video overlay
+AFBC decoder reads, and VP9 runs on the same HEVC core with the same
+non-MMU compressed reference frames.
+
+Offer AM21B for VP9 on GXM. The capture buffer then holds the
+compressed body followed by its header, which the shared HEVC/VP9
+buffer code already handles for AM21B, so the only VP9 specific change
+is to turn off the SAO double write when there are no NV12 planes:
+the double write addresses are only programmed for NV12M, so leaving
+it on would write NV12 output through stale addresses.
+
+HEVC_SAO_CTRL1 bit 1 is dw_disable and bit 0 cm_disable, as in the
+vendor vvp9 driver, which sets dw_disable on all SoCs when its double
+write mode is 0 (compressed output only).
+
+NV12M stays the default capture format, so 8-bit streams keep their
+current output unless userspace asks for AM21B; FFmpeg's v4l2-request
+hwaccel picks AM21B for 10-bit streams as it already does for HEVC.
+
+GXBB and GXL do not offer AM21B (no video AFBC decoder), so their
+behaviour is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/media/platform/amlogic/amvdec/amvdec_platform.c | 3 ++-
+ drivers/media/platform/amlogic/amvdec/codec_vp9.c       | 7 ++++++-
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec_platform.c b/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
+index f9560fb36..7cefcd279 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec_platform.c
+@@ -320,7 +320,8 @@ static const struct amvdec_format amvdec_formats_gxm[] = {
+ 		.vdec_ops = &meson_amvdec_hevc_ops,
+ 		.codec_ops = &meson_amvdec_codec_vp9_ops,
+ 		.firmware_path = "meson/vdec/gxl_vp9.bin",
+-		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
++		.pixfmts_cap = { V4L2_PIX_FMT_NV12M,
++				 V4L2_PIX_FMT_AM21B, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED,
+ 	},
+ };
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_vp9.c b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+index b538ed484..ff1aa09d8 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_vp9.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+@@ -1038,7 +1038,12 @@ static int codec_vp9_set_sao(struct amvdec_session *sess,
+ 		val &= ~0x3;
+ 		if (!codec_hevc_use_fbc(sess, sess->pixfmt_cap, vp9->is_10bit))
+ 			val |= BIT(0); /* disable cm compression */
+-
++		/*
++		 * Compressed capture has no NV12 planes, and the SAO double
++		 * write addresses are only programmed for NV12M above.
++		 */
++		if (sess->pixfmt_cap != V4L2_PIX_FMT_NV12M)
++			val |= BIT(1); /* disable double write */
+ 	}
+ 
+ 	meson_amvdec_write_dos(core, HEVC_SAO_CTRL1, val);
+-- 
+2.56.1
+
