@@ -1,7 +1,7 @@
-From 8e1918033390906696b0a525c22fa82efcea34e5 Mon Sep 17 00:00:00 2001
+From 33440aa3ad0745d20f5400546ee3d65007ad7371 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:06 -0500
-Subject: [PATCH 083/232] FROMLIST(v6): auxdisplay: TM16xx: Add support for
+Subject: [PATCH 083/246] FROMLIST(v6): auxdisplay: TM16xx: Add support for
  I2C-based controllers
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -29,10 +29,10 @@ Signed-off-by: Jean-François Lessard <jefflessard3@gmail.com>
  create mode 100644 drivers/auxdisplay/tm16xx_i2c.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 456d718ce4c0..0846aaee74bf 100644
+index 1e759a19eba6..1407ed461cca 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -28282,6 +28282,7 @@ S:	Maintained
+@@ -28325,6 +28325,7 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml
  F:	drivers/auxdisplay/tm16xx.h
  F:	drivers/auxdisplay/tm16xx_core.c

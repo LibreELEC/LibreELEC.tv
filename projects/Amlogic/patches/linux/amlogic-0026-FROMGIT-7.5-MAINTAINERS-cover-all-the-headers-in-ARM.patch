@@ -1,7 +1,7 @@
-From 3d38df025500f25c1a5dda35313462e8e145a383 Mon Sep 17 00:00:00 2001
+From ddda0900f3e7528a176065b175df85e89aab2e3b Mon Sep 17 00:00:00 2001
 From: Carlo Caione <ccaione@baylibre.com>
 Date: Thu, 22 Oct 2026 17:57:26 +0200
-Subject: [PATCH 026/232] FROMGIT(7.5): MAINTAINERS: cover all the headers in
+Subject: [PATCH 026/246] FROMGIT(7.5): MAINTAINERS: cover all the headers in
  ARM/Amlogic Meson SoC CLOCK FRAMEWORK
 
 The ARM/Amlogic Meson SoC CLOCK FRAMEWORK section was written when the
@@ -22,7 +22,7 @@ Signed-off-by: Jerome Brunet <jbrunet@baylibre.com>
  1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 38fdab4554c6..0ce69a998aba 100644
+index 108f16c465a4..05b9c50ee700 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
 @@ -2631,7 +2631,9 @@ L:	linux-amlogic@lists.infradead.org

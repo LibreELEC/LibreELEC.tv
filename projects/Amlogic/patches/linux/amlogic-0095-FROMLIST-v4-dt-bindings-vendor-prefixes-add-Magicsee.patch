@@ -1,0 +1,30 @@
+From b3ea147738ed0d4abe14756ea5ce7441ba8eccd3 Mon Sep 17 00:00:00 2001
+From: Josema <jomadeto@gmail.com>
+Date: Mon, 28 Dec 2026 18:14:00 +0100
+Subject: [PATCH 095/246] FROMLIST(v4): dt-bindings: vendor-prefixes: add
+ Magicsee
+
+Add vendor prefix for Magicsee Technology Co., Ltd., manufacturer of
+the Magicsee C400 Plus TV box.
+
+Signed-off-by: Josema <jomadeto@gmail.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index edaa17101ccb..6de2d3924866 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -1037,6 +1037,8 @@ patternProperties:
+     description: M5Stack
+   "^macnica,.*":
+     description: Macnica Americas
++  "^magicsee,.*":
++    description: Magicsee Technology Co., Ltd.
+   "^mantix,.*":
+     description: Mantix Display Technology Co.,Ltd.
+   "^mapleboard,.*":
+-- 
+2.43.0
+

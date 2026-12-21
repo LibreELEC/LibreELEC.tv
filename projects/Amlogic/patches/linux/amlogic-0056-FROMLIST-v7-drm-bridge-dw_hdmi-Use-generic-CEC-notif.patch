@@ -1,7 +1,7 @@
-From 50917dcbe03c50f326d50f10dfcfa864600b8033 Mon Sep 17 00:00:00 2001
+From bcdcca3366680103836ac5d3ba4803cad533a186 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:51 +0000
-Subject: [PATCH 056/232] FROMLIST(v7): drm: bridge: dw_hdmi: Use generic CEC
+Subject: [PATCH 056/246] FROMLIST(v7): drm: bridge: dw_hdmi: Use generic CEC
  notifier helpers
 
 The commit 8b1a8f8b2002 ("drm/display: add CEC helpers code") added

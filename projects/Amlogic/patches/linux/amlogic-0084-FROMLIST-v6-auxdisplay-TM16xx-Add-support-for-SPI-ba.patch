@@ -1,7 +1,7 @@
-From 3e1461572218a2dcbab26bb6f806882e8090ad48 Mon Sep 17 00:00:00 2001
+From eafe464ffd27a9086d194ada819e1d6e647d4e59 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:07 -0500
-Subject: [PATCH 084/232] FROMLIST(v6): auxdisplay: TM16xx: Add support for
+Subject: [PATCH 084/246] FROMLIST(v6): auxdisplay: TM16xx: Add support for
  SPI-based controllers
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -29,10 +29,10 @@ Signed-off-by: Jean-François Lessard <jefflessard3@gmail.com>
  create mode 100644 drivers/auxdisplay/tm16xx_spi.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 0846aaee74bf..e29e7c0b0794 100644
+index 1407ed461cca..32be9da4051f 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -28284,6 +28284,7 @@ F:	drivers/auxdisplay/tm16xx.h
+@@ -28327,6 +28327,7 @@ F:	drivers/auxdisplay/tm16xx.h
  F:	drivers/auxdisplay/tm16xx_core.c
  F:	drivers/auxdisplay/tm16xx_i2c.c
  F:	drivers/auxdisplay/tm16xx_keypad.c

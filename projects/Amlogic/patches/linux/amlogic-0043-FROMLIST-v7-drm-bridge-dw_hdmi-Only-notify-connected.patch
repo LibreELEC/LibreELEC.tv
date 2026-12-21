@@ -1,7 +1,7 @@
-From ce50dc90e6b44705ee78fdb8afb4bdf27ef6aa8a Mon Sep 17 00:00:00 2001
+From 407326525cb5c59292ed418e108b66b3ca72c265 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:38 +0000
-Subject: [PATCH 043/232] FROMLIST(v7): drm: bridge: dw_hdmi: Only notify
+Subject: [PATCH 043/246] FROMLIST(v7): drm: bridge: dw_hdmi: Only notify
  connected status on HPD interrupt
 
 drm_helper_hpd_irq_event() and drm_bridge_hpd_notify() may incorrectly

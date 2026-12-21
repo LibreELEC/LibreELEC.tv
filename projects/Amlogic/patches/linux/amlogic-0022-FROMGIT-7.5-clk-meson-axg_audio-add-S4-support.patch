@@ -1,7 +1,7 @@
-From 53622c552fcbbde8460252091b868c81bc351242 Mon Sep 17 00:00:00 2001
+From f1f925c967a027345445fdd25702539d433a3861 Mon Sep 17 00:00:00 2001
 From: Jiebing Chen <jiebing.chen@amlogic.com>
 Date: Tue, 1 Dec 2026 11:14:03 +0800
-Subject: [PATCH 022/232] FROMGIT(7.5): clk: meson: axg_audio: add S4 support
+Subject: [PATCH 022/246] FROMGIT(7.5): clk: meson: axg_audio: add S4 support
 
 Add S4 support the axg audio clock controllers, Compared with the
 previous version, the selection of the audio's clock and data pad

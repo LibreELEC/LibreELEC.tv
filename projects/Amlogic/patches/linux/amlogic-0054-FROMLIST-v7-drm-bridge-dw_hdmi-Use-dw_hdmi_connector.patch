@@ -1,7 +1,7 @@
-From 7e6d4aac4a68b1b31786af24e5c70dcae5444a7d Mon Sep 17 00:00:00 2001
+From 582c9331c4466c2316a473a4828aa75b90b415b7 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:49 +0000
-Subject: [PATCH 054/232] FROMLIST(v7): drm: bridge: dw_hdmi: Use
+Subject: [PATCH 054/246] FROMLIST(v7): drm: bridge: dw_hdmi: Use
  dw_hdmi_connector_status_update()
 
 Update connector EDID and CEC phys addr from detect and force funcs to

@@ -1,7 +1,7 @@
-From 83c0644e49024c3fc175d55a73e663b02b2ef366 Mon Sep 17 00:00:00 2001
+From 705c3c5aae0d6512ac7f2155e1b34eeada6b435b Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:39 +0000
-Subject: [PATCH 044/232] FROMLIST(v7): drm: bridge: dw_hdmi: Free IRQ before
+Subject: [PATCH 044/246] FROMLIST(v7): drm: bridge: dw_hdmi: Free IRQ before
  CEC adapter is unregistered
 
 The interrupt allocated with devm_request_threaded_irq() can be

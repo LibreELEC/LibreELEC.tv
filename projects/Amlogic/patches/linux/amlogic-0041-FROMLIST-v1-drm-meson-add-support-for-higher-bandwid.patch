@@ -1,7 +1,7 @@
-From aefd3adc98a2b9d8e122cb4cf371c1214edc3ee3 Mon Sep 17 00:00:00 2001
+From 9197832ca0c8c1583099789fab87d19aaf933580 Mon Sep 17 00:00:00 2001
 From: Martin Blumenstingl <martin.blumenstingl@googlemail.com>
 Date: Mon, 5 Jan 2026 13:05:10 +0100
-Subject: [PATCH 041/232] FROMLIST(v1): drm/meson: add support for higher
+Subject: [PATCH 041/246] FROMLIST(v1): drm/meson: add support for higher
  bandwidth DMT modes
 
 There's a report from a user with a DELL U3415W monitor and a Khadas

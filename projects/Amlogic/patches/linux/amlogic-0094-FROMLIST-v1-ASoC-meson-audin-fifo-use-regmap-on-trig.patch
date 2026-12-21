@@ -1,0 +1,73 @@
+From 96a262ba8340c6a383fce4e57186e18f58221893 Mon Sep 17 00:00:00 2001
+From: Valerio Setti <vsetti@baylibre.com>
+Date: Thu, 17 Dec 2026 10:46:48 +0100
+Subject: [PATCH 094/246] FROMLIST(v1): ASoC: meson: audin-fifo: use regmap on
+ trigger to prevent sleeping
+
+dai_links in the gx-card are atomic which means that the DAI trigger
+callback is called with the spinlock held. This means that usage of
+potentially sleeping functions (e.g. mutexes) is not allowed here.
+
+Unfortunately 'snd_soc_component_update_bits' takes the component's
+io_mutex on entry. Replace it with 'regmap_update_bits'.
+
+This is conceptually identical to the patch that has recently been
+merged for AIU FIFOs [1].
+
+[1]: https://lore.kernel.org/all/20261113-aiu-fifo-fix-sleep-on-spinlock-v2-1-f72015c933bf@baylibre.com/
+
+Fixes: c8874647313b ("ASoC: meson: add AUDIN driver")
+Signed-off-by: Valerio Setti <vsetti@baylibre.com>
+---
+ sound/soc/meson/audin-fifo.c | 23 ++++++++++++++++++-----
+ 1 file changed, 18 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/meson/audin-fifo.c b/sound/soc/meson/audin-fifo.c
+index 5b254c90c710..0b02fe068c46 100644
+--- a/sound/soc/meson/audin-fifo.c
++++ b/sound/soc/meson/audin-fifo.c
+@@ -96,14 +96,23 @@ static int audin_fifo_dai_trigger(struct snd_pcm_substream *substream, int cmd,
+ {
+ 	struct audin_fifo_dai_data *data = snd_soc_dai_dma_data_get_capture(dai);
+ 	struct snd_soc_component *component = dai->component;
++	int ret;
+ 
+ 	switch (cmd) {
+ 	case SNDRV_PCM_TRIGGER_START:
+ 	case SNDRV_PCM_TRIGGER_RESUME:
+ 	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+-		snd_soc_component_update_bits(component, dai->driver->base + AUDIN_FIFO_CTRL,
+-					      AUDIN_FIFO_CTRL_EN,
+-					      AUDIN_FIFO_CTRL_EN);
++		/*
++		 * Trigger runs in atomic context: use regmap directly since
++		 * snd_soc_component_update_bits() takes the component io_mutex.
++		 */
++		ret = regmap_update_bits(component->regmap,
++					 dai->driver->base + AUDIN_FIFO_CTRL,
++					 AUDIN_FIFO_CTRL_EN, AUDIN_FIFO_CTRL_EN);
++		if (ret < 0)
++			return snd_soc_ret(component->dev, ret,
++					   "Failed to enable FIFO on trigger\n");
++
+ 		WRITE_ONCE(data->running, true);
+ 		hrtimer_start(&data->polling_timer,
+ 			      audin_fifo_bytes_to_ns(data, data->period_bytes),
+@@ -119,8 +128,12 @@ static int audin_fifo_dai_trigger(struct snd_pcm_substream *substream, int cmd,
+ 		 * properly stopped in sync_stop() and shutdown() callbacks.
+ 		 */
+ 		hrtimer_try_to_cancel(&data->polling_timer);
+-		snd_soc_component_update_bits(component, dai->driver->base + AUDIN_FIFO_CTRL,
+-					      AUDIN_FIFO_CTRL_EN, 0);
++		ret = regmap_update_bits(component->regmap,
++					 dai->driver->base + AUDIN_FIFO_CTRL,
++					 AUDIN_FIFO_CTRL_EN, 0);
++		if (ret < 0)
++			return snd_soc_ret(component->dev, ret,
++					   "Failed to disable FIFO on trigger\n");
+ 		break;
+ 	default:
+ 		return -EINVAL;
+-- 
+2.43.0
+

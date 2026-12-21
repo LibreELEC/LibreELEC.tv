@@ -1,7 +1,7 @@
-From 173bb6bb52f0bf8d9160924231f1e9ffa0d08da5 Mon Sep 17 00:00:00 2001
+From 3bdc0b1d84e9ddb7a048571cf26c1b45d3945707 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:56 +0000
-Subject: [PATCH 061/232] FROMLIST(v7): drm: bridge: dw_hdmi: Rework HDP and
+Subject: [PATCH 061/246] FROMLIST(v7): drm: bridge: dw_hdmi: Rework HDP and
  RXSENSE interrupt handling
 
 The commit aeac23bda87f ("drm: bridge/dw_hdmi: improve HDMI

@@ -1,7 +1,7 @@
-From 6243e686134a7d18c7fa33612ba069fed2431ebc Mon Sep 17 00:00:00 2001
+From 550564c30730848977753ddeb8d3d176a9083297 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:40 +0000
-Subject: [PATCH 045/232] FROMLIST(v7): drm: bridge: dw_hdmi: Hold bridge ref
+Subject: [PATCH 045/246] FROMLIST(v7): drm: bridge: dw_hdmi: Hold bridge ref
  until connector cleanup
 
 drmres connector cleanup typically run after devres has released the

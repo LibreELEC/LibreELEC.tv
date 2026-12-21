@@ -1,7 +1,7 @@
-From ff05fa2abeae40bfba778c5cfc3803bd07aca550 Mon Sep 17 00:00:00 2001
+From 7aa7788103f0549636020a7042f30a295c48a8ad Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:46 +0000
-Subject: [PATCH 051/232] FROMLIST(v7): drm: bridge: dw_hdmi: Invalidate CEC
+Subject: [PATCH 051/246] FROMLIST(v7): drm: bridge: dw_hdmi: Invalidate CEC
  phys addr from connector detect
 
 Wait until the connector detect ops is called to invalidate CEC phys

@@ -1,7 +1,7 @@
-From be50812c5aec490173556f1a6244d86034e9477f Mon Sep 17 00:00:00 2001
+From 3669c467c6d48532e57b758ff1013319eddf2707 Mon Sep 17 00:00:00 2001
 From: Jiebing Chen <jiebing.chen@amlogic.com>
 Date: Wed, 21 Oct 2026 15:08:32 +0800
-Subject: [PATCH 087/232] FROMLIST(v7): arm64: dts: amlogic: Add Amlogic S4
+Subject: [PATCH 087/246] FROMLIST(v7): arm64: dts: amlogic: Add Amlogic S4
  Audio
 
 Add basic audio driver support for the Amlogic S4 based

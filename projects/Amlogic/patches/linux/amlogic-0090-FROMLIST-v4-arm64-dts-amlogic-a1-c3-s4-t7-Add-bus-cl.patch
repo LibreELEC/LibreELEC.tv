@@ -1,7 +1,7 @@
-From 81c1b69420b9e766d2fa5c570f8c38c5ac08a17e Mon Sep 17 00:00:00 2001
+From 2752fc17c2bf6123d910de9a85ac32f823dd2872 Mon Sep 17 00:00:00 2001
 From: Ronald Claveau <linux-kernel-dev@aliel.fr>
 Date: Thu, 1 Oct 2026 18:55:36 +0200
-Subject: [PATCH 090/232] FROMLIST(v4): arm64: dts: amlogic: a1-c3-s4-t7: Add
+Subject: [PATCH 090/246] FROMLIST(v4): arm64: dts: amlogic: a1-c3-s4-t7: Add
  bus clock to PWM controller nodes
 
 Describe the system clock of each PWM controller as a third clock,

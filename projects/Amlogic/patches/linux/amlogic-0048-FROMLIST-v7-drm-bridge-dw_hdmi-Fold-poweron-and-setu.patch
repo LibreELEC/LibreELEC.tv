@@ -1,7 +1,7 @@
-From d34a1fde793329fcbc1e8a9aec02a90488663524 Mon Sep 17 00:00:00 2001
+From 5348e9d2e2dc3782b79cb1e41f12d6a80a36b634 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 16 May 2026 14:26:49 +0000
-Subject: [PATCH 048/232] FROMLIST(v7): drm: bridge: dw_hdmi: Fold poweron and
+Subject: [PATCH 048/246] FROMLIST(v7): drm: bridge: dw_hdmi: Fold poweron and
  setup functions
 
 Fold the poweron and setup functions into one function and use the

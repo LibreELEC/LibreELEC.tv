@@ -1,7 +1,7 @@
-From 3f1cb9d309502223a59cbbc9751b13a06810d4ee Mon Sep 17 00:00:00 2001
+From c630ad132878ee7ea5938e3f72300b33044db1c4 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Tue, 19 May 2026 08:12:03 +0000
-Subject: [PATCH 078/232] fixup! drm/meson: encoder_hdmi: fix undefined
+Subject: [PATCH 078/246] fixup! drm/meson: encoder_hdmi: fix undefined
  err_put_node label
 
 Commit df4fc5788130 ("FROMLIST(v1): drm/meson: encoder_hdmi: Use bridge

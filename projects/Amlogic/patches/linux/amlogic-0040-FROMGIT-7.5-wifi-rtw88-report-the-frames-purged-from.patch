@@ -1,7 +1,7 @@
-From 2bc611e5ab7d2b470edd3310e9da68d283d97532 Mon Sep 17 00:00:00 2001
+From f2a305232feddf1190bff413090c1a1b81c66d4c Mon Sep 17 00:00:00 2001
 From: Mehmet Fide <mehmet.fide@screeningeagle.com>
 Date: Sat, 21 Nov 2026 20:15:26 +0100
-Subject: [PATCH 040/232] FROMGIT(7.5): wifi: rtw88: report the frames purged
+Subject: [PATCH 040/246] FROMGIT(7.5): wifi: rtw88: report the frames purged
  from the TX report queue
 
 Frames waiting for a TX report of the firmware are freed with

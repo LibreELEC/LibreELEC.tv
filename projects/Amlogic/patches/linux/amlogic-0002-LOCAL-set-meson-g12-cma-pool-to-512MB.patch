@@ -1,7 +1,7 @@
-From bf28b52b77c788e45ecd77d8699a903324a21418 Mon Sep 17 00:00:00 2001
+From 27ee0d0cb5c8da3b13def6306e2afe99dbe6deb0 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 14 Aug 2019 19:58:14 +0000
-Subject: [PATCH 002/232] LOCAL: set meson-g12 cma pool to 512MB
+Subject: [PATCH 002/246] LOCAL: set meson-g12 cma pool to 512MB
 
 This change sets the CMA pool to a larger 512MB! value for vdec use
 

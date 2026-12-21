@@ -1,7 +1,7 @@
-From 466fb8245e5106d58288513ef20577e8e05cfed2 Mon Sep 17 00:00:00 2001
+From 23ac1ce6fea83ba8117287391668c446e824e18d Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:30 +0000
-Subject: [PATCH 066/232] FROMLIST(v1): drm/meson: dw-hdmi: Protect from
+Subject: [PATCH 066/246] FROMLIST(v1): drm/meson: dw-hdmi: Protect from
  possible NULL pointer dereference
 
 The IRQ handler can be called at any time after the call to

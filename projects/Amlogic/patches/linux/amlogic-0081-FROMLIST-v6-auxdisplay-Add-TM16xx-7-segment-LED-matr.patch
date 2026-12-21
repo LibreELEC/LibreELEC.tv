@@ -1,7 +1,7 @@
-From f5f71250774e05f0308a0c5e2fdcfce4617d7521 Mon Sep 17 00:00:00 2001
+From 45e24812bcd3e9851e5112ca2290f239217f25e5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:04 -0500
-Subject: [PATCH 081/232] FROMLIST(v6): auxdisplay: Add TM16xx 7-segment LED
+Subject: [PATCH 081/246] FROMLIST(v6): auxdisplay: Add TM16xx 7-segment LED
  matrix display controllers driver
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -33,10 +33,10 @@ Signed-off-by: Jean-François Lessard <jefflessard3@gmail.com>
  create mode 100644 drivers/auxdisplay/tm16xx_core.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 315e0b8609f2..cdf6c4ebfad5 100644
+index 8ad648daa31d..9612b8054b62 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -28280,6 +28280,8 @@ TM16XX-COMPATIBLE LED CONTROLLERS DISPLAY DRIVER
+@@ -28323,6 +28323,8 @@ TM16XX-COMPATIBLE LED CONTROLLERS DISPLAY DRIVER
  M:	Jean-François Lessard <jefflessard3@gmail.com>
  S:	Maintained
  F:	Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml

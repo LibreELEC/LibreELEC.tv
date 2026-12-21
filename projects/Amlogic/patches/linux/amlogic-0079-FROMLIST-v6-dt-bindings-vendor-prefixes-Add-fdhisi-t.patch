@@ -1,7 +1,7 @@
-From e201e551697bfd517a9e6a256c8206cae05b6a09 Mon Sep 17 00:00:00 2001
+From ca6ebe673a2c84b44ff2d79473e7589c06f26344 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:01 -0500
-Subject: [PATCH 079/232] FROMLIST(v6): dt-bindings: vendor-prefixes: Add
+Subject: [PATCH 079/246] FROMLIST(v6): dt-bindings: vendor-prefixes: Add
  fdhisi, titanmec, princeton, winrise, wxicore
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

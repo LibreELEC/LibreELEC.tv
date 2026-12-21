@@ -1,7 +1,7 @@
-From 4e81cb538372bd28ae2acbafbe65d4ba0401b510 Mon Sep 17 00:00:00 2001
+From 1d51b0063ca3cf81fdee942dacb409ea4d2504d2 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:58 +0000
-Subject: [PATCH 063/232] FROMLIST(v7): drm: bridge: dw_hdmi: Remove the empty
+Subject: [PATCH 063/246] FROMLIST(v7): drm: bridge: dw_hdmi: Remove the empty
  dw_hdmi_phy_update_hpd()
 
 The dw_hdmi_phy_update_hpd() helper is empty and no longer needed after

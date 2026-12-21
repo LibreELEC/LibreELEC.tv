@@ -1,7 +1,7 @@
-From 4331e0fae5e123f5c4a45008d3209b2922d66c6f Mon Sep 17 00:00:00 2001
+From 806bd983920e9bdf59b0388bf302d54b053231b2 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 10 Oct 2026 08:47:45 +0000
-Subject: [PATCH 003/232] LOCAL: set meson-s4 cma pool to 512MB
+Subject: [PATCH 003/246] LOCAL: set meson-s4 cma pool to 512MB
 
 This change sets the CMA pool to 512MB for vdec use
 

@@ -1,7 +1,7 @@
-From 4ae298d59cc1a394e589fec8537841655a6ec9e3 Mon Sep 17 00:00:00 2001
+From 664ad9b0eb9ebdc8a4ddf61b66e3652f1216161f Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:59 +0000
-Subject: [PATCH 064/232] FROMLIST(v7): drm: bridge: dw_hdmi: Merge top and
+Subject: [PATCH 064/246] FROMLIST(v7): drm: bridge: dw_hdmi: Merge top and
  bottom half IRQ handlers
 
 The bottom half IRQ handler only modify delay of or queue a delayed work

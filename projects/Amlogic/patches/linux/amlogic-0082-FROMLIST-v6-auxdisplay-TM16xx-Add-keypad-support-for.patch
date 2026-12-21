@@ -1,7 +1,7 @@
-From c0a5158a30616941685e10dd4fadf558c5a260e7 Mon Sep 17 00:00:00 2001
+From 55f31ca618ef36c65ec805a92b45567ef6211289 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:05 -0500
-Subject: [PATCH 082/232] FROMLIST(v6): auxdisplay: TM16xx: Add keypad support
+Subject: [PATCH 082/246] FROMLIST(v6): auxdisplay: TM16xx: Add keypad support
  for scanning matrix keys
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -33,10 +33,10 @@ Signed-off-by: Jean-François Lessard <jefflessard3@gmail.com>
  create mode 100644 drivers/auxdisplay/tm16xx_keypad.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index cdf6c4ebfad5..456d718ce4c0 100644
+index 9612b8054b62..1e759a19eba6 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -28282,6 +28282,7 @@ S:	Maintained
+@@ -28325,6 +28325,7 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml
  F:	drivers/auxdisplay/tm16xx.h
  F:	drivers/auxdisplay/tm16xx_core.c

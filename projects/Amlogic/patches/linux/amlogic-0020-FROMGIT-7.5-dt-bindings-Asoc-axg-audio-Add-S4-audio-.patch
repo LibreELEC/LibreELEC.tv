@@ -1,7 +1,7 @@
-From 150ab634d8c9f23647610a4d76a4f2b368130e87 Mon Sep 17 00:00:00 2001
+From 0f897bb766febf5c7d7978b6af25b4dd505e5c1b Mon Sep 17 00:00:00 2001
 From: Jiebing Chen <jiebing.chen@amlogic.com>
 Date: Tue, 10 Nov 2026 10:28:25 +0800
-Subject: [PATCH 020/232] FROMGIT(7.5): dt-bindings: Asoc: axg-audio: Add S4
+Subject: [PATCH 020/246] FROMGIT(7.5): dt-bindings: Asoc: axg-audio: Add S4
  audio tocodec
 
 Add S4 SoC tocodec compatibility support.

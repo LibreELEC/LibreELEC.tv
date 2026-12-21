@@ -1,7 +1,7 @@
-From 751eb14fcab9efe755dd5eb55d1ef30fa88134c7 Mon Sep 17 00:00:00 2001
+From b846dbbe9ad8ec020316078bee6b804ac0545fa7 Mon Sep 17 00:00:00 2001
 From: Ronald Claveau <linux-kernel-dev@aliel.fr>
 Date: Thu, 1 Oct 2026 18:55:34 +0200
-Subject: [PATCH 088/232] FROMLIST(v4): dt-bindings: pwm: amlogic: Add bus
+Subject: [PATCH 088/246] FROMLIST(v4): dt-bindings: pwm: amlogic: Add bus
  clock for S4 like
 
 The T7, A1, C3, and S4 PWM controllers have a bus system clock in

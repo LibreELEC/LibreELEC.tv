@@ -1,7 +1,7 @@
-From c40dac54dd1effaf8dc10d499d1234af49372098 Mon Sep 17 00:00:00 2001
+From 472a0845e51e127d460ca1a50eb058dfe1bd1c30 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:55 +0000
-Subject: [PATCH 060/232] FROMLIST(v7): drm: bridge: dw_hdmi: Use delayed_work
+Subject: [PATCH 060/246] FROMLIST(v7): drm: bridge: dw_hdmi: Use delayed_work
  to debounce hotplug event
 
 HDMI Specification Version 1.4b chapter 8.5 mentions:

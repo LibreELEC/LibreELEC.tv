@@ -1,7 +1,7 @@
-From 039700036387cceca404b96bc693c0fe9840d6f2 Mon Sep 17 00:00:00 2001
+From f35f54bfe7d3b0a473c3040b090627f51017bb60 Mon Sep 17 00:00:00 2001
 From: Alastair D'Silva <alastair@d-silva.org>
 Date: Tue, 17 Nov 2026 21:13:45 +1100
-Subject: [PATCH 037/232] FROMGIT(7.5): wifi: rtw88: sdio: Track running state
+Subject: [PATCH 037/246] FROMGIT(7.5): wifi: rtw88: sdio: Track running state
  and cancel TX worker on stop
 
 When rtw_sdio_stop() disables interrupts, in-flight interrupt handlers or
