@@ -88,6 +88,10 @@ pre_configure_host() {
       ;;
   esac
 
+  if listcontains "${GRAPHIC_DRIVERS}" "(nvidia|nvidia-ng)"; then
+    LLVM_BUILD_TARGETS+="\;NVPTX"
+  fi
+
   mkdir -p ${PKG_BUILD}/.${HOST_NAME}
   cd ${PKG_BUILD}/.${HOST_NAME}
   PKG_CMAKE_OPTS_HOST="${PKG_CMAKE_OPTS_COMMON} \
