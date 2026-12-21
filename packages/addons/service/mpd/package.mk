@@ -5,7 +5,7 @@
 PKG_NAME="mpd"
 PKG_VERSION="0.25.2"
 PKG_SHA256="6769b72126f1454ab50b99243bef257e2471f6f7a6193bb4ce0415a380a6cb25"
-PKG_REV="4"
+PKG_REV="5"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://www.musicpd.org"

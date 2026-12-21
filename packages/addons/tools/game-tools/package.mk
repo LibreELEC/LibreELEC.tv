@@ -3,7 +3,7 @@
 
 PKG_NAME="game-tools"
 PKG_VERSION=""
-PKG_REV="0"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-only"
 PKG_SITE=""

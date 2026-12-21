@@ -2,8 +2,8 @@
 # Copyright (C) 2026-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="appstream"
-PKG_VERSION="1.2.3"
-PKG_SHA256="12f01e127081c485a3e3056b6d30f54d003101689ff815adac6f1ef2b19af6ab"
+PKG_VERSION="1.2.4"
+PKG_SHA256="c29d7f1985082ce1726b6b52e57197e49a4b194dff6afe54e191596d3ed66442"
 PKG_LICENSE="LGPL-2.1-or-later"
 PKG_SITE="https://github.com/ximion/appstream"
 PKG_URL="https://github.com/ximion/appstream/archive/v${PKG_VERSION}.tar.gz"

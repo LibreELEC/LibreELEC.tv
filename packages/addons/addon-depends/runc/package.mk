@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="runc"
-PKG_VERSION="1.6.0"
-PKG_SHA256="e3ee6cd56e1a7ce9c21620d9a3dd04c18211ba369a8bc958c4c546d41f580ed5"
+PKG_VERSION="1.6.1"
+PKG_SHA256="16e797f1f03e17847156f897a5818aed80a68d567480e96350ab7e696af84ad8"
 PKG_LICENSE="Apache-2.0"
 PKG_SITE="https://github.com/opencontainers/runc"
 PKG_URL="https://github.com/opencontainers/runc/archive/v${PKG_VERSION}.tar.gz"
@@ -13,7 +13,7 @@ PKG_LONGDESC="A CLI tool for spawning and running containers according to the OC
 PKG_TOOLCHAIN="manual"
 
 # Git commit of the matching release https://github.com/opencontainers/runc/releases
-export PKG_GIT_COMMIT="8445dfbfd07c1253fbe1264277655037e62bb1d6"
+export PKG_GIT_COMMIT="37b7bd4ed6b544b5fe01ef2787252aff23531f21"
 
 pre_make_target() {
   go_configure

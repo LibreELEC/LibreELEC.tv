@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="iperf"
-PKG_VERSION="3.22.1"
-PKG_SHA256="3551bec8ccd166f90404809dd962a62549fada39d98425921887ee13f0ed201c"
+PKG_VERSION="3.22.2"
+PKG_SHA256="336c78cdccc3d46665b903e96b785ccda58d4856d8ce1404832711d10ef748fa"
 PKG_LICENSE="BSD-3-Clause"
 PKG_SITE="http://software.es.net/iperf/"
 PKG_URL="https://github.com/esnet/iperf/archive/${PKG_VERSION}.tar.gz"

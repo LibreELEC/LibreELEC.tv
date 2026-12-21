@@ -3,8 +3,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vdr-plugin-epgsearch"
-PKG_VERSION="2.4.6"
-PKG_SHA256="7bfb51ea6178d7b477e608fb78b18ee9db05676530d857758e22e4abe453a7c3"
+PKG_VERSION="2.4.7"
+PKG_SHA256="1467f3f38445b8b84cc824e1372b296128fc596d73ea7fd5b3439aae86bacdfb"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="http://winni.vdr-developer.org/epgsearch/"
 PKG_URL="https://github.com/vdr-projects/vdr-plugin-epgsearch/archive/v${PKG_VERSION}.tar.gz"
