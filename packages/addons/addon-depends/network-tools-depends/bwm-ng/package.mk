@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="bwm-ng"
-PKG_VERSION="0.6.3"
-PKG_SHA256="c1a552b6ff48ea3e4e10110a7c188861abc4750befc67c6caaba8eb3ecf67f46"
+PKG_VERSION="0.7"
+PKG_SHA256="f87a16e6f2dbafd806b7b83cf426199653b82bc36581b36d199f83065e060d97"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="http://www.gropp.org/?id=projects&sub=bwm-ng"
 PKG_URL="https://github.com/vgropp/bwm-ng/archive/v${PKG_VERSION}.tar.gz"
