@@ -125,6 +125,7 @@ fi
 if target_has_feature "(neon|sse)"; then
   PKG_DEPENDS_TARGET+=" dav1d"
   PKG_NEED_UNPACK+=" $(get_pkg_directory dav1d)"
+  PKG_PATCH_DIRS+=" libdav1d"
   PKG_FFMPEG_AV1="--enable-libdav1d"
 else
   PKG_FFMPEG_AV1="--disable-libdav1d"

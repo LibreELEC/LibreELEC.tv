@@ -1,0 +1,412 @@
+From: royka1 <397414+royka1@users.noreply.github.com>
+Subject: [PATCH] libdav1d: direct rendering, and adaptive frame skipping when late
+
+Direct rendering (option dr, off by default): when the application
+supplies get_buffer2() (Kodi does, with DMA buffers the display scans out),
+libdav1d decodes straight into those buffers, so no copy of every frame is
+needed. Whether that pays depends on the platform: on an Amlogic S912 it
+saves a copy per frame, on a Raspberry Pi 5 decoding into Kodi's CMA
+buffers halves the frame rate. With dr off, the wrapper decodes into its
+own pool and copies into the application's buffers.
+
+With dr on, buffers are requested 128-pixel aligned plus two rows of
+padding and checked against libdav1d's alignment rules; a buffer that does
+not fit makes the wrapper fall back to its own pool and copy into the
+application's buffers at output. The codec now announces AV_CODEC_CAP_DR1.
+
+Adaptive mode (libdav1d with frame skipping, DAV1D_HAVE_FRAME_SKIP): when
+decoding cannot keep up, the wrapper turns the in-loop filters off, and if
+it still cannot, turns libdav1d's frame skipping on: hierarchical streams
+are then decoded and shown at half their frame rate with an even cadence.
+Lateness is the decoder's own measure: the time spent in it per packet
+stays above 50% of the packets' duration for about two seconds (in Kodi
+on an S912, presentation stayed smooth while the decoder was busy 2-5 ms
+of each 16.7 ms frame and was not at 11-13 ms). The
+duration is the packet's, else the distance to the previous packet's
+timestamp (in pkt_timebase, else time_base: Kodi sets only the latter). The
+player's lateness signal (Kodi sets skip_frame and skip_loop_filter to
+AVDISCARD_NONREF) is not used: it also fires for render-side delays,
+which a cheaper decode does not fix. A step is taken back when decoding
+has needed less than 30% (filters off) or 25% (frame skipping) of the
+frame duration for 20 seconds. Options: adaptive, adaptive_max,
+frameskip, inloopfilters, dr.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+--- a/libavcodec/libdav1d.c
++++ b/libavcodec/libdav1d.c
+@@ -27,7 +27,9 @@
+ #include "libavutil/hdr_dynamic_metadata.h"
+ #include "libavutil/mastering_display_metadata.h"
+ #include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
+ #include "libavutil/opt.h"
++#include "libavutil/time.h"
+ 
+ #include "atsc_a53.h"
+ #include "av1_parse.h"
+@@ -54,6 +56,21 @@
+     int apply_grain;
+     int operating_point;
+     int all_layers;
++
++    /* direct rendering into the application's buffers (get_buffer2) */
++    AVCodecContext *avctx;
++    int dr, app_buffers, dr_active;
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    /* adaptive mode, see libdav1d_adapt() */
++    int adaptive, adapt_max, level;
++    int fixed_skip, fixed_filters, fixed_applied;
++    /* own measure of lateness: time in the decoder per packet against the
++     * packets' duration, as moving averages in seconds */
++    int64_t busy_us, busy_at_pkt;
++    double busy_avg, dur_avg;
++    int slow_run, calm_run, warmup;
++    int64_t last_pts;
++#endif
+ } Libdav1dContext;
+ 
+ static const enum AVPixelFormat pix_fmt[][3] = {
+@@ -84,6 +101,26 @@
+     av_vlog(c, AV_LOG_ERROR, fmt, vl);
+ }
+ 
++/* What Dav1dPicture.allocator_data points to. */
++typedef struct Libdav1dPicBuf {
++    AVBufferRef *buf;
++    int app; /* a buffer of the application's get_buffer2() */
++} Libdav1dPicBuf;
++
++static int libdav1d_pic_buf(Dav1dPicture *p, AVBufferRef *buf, int app)
++{
++    Libdav1dPicBuf *pb = av_mallocz(sizeof(*pb));
++
++    if (!pb) {
++        av_buffer_unref(&buf);
++        return AVERROR(ENOMEM);
++    }
++    pb->buf = buf;
++    pb->app = app;
++    p->allocator_data = pb;
++    return 0;
++}
++
+ static int libdav1d_picture_allocator(Dav1dPicture *p, void *cookie)
+ {
+     Libdav1dContext *dav1d = cookie;
+@@ -127,18 +164,160 @@
+     p->data[2] = data[2];
+     p->stride[0] = linesize[0];
+     p->stride[1] = linesize[1];
+-    p->allocator_data = buf;
+ 
+-    return 0;
++    return libdav1d_pic_buf(p, buf, 0);
+ }
+ 
+ static void libdav1d_picture_release(Dav1dPicture *p, void *cookie)
+ {
+-    AVBufferRef *buf = p->allocator_data;
++    Libdav1dPicBuf *pb = p->allocator_data;
+ 
+-    av_buffer_unref(&buf);
++    av_buffer_unref(&pb->buf);
++    av_free(pb);
+ }
+ 
++/*
++ * Direct rendering: the picture lives in a buffer of the application's
++ * get_buffer2(), so the decoded frame needs no copy (e.g. a DMA buffer the
++ * display reads). libdav1d wants 128-pixel aligned dimensions, planes and
++ * rows aligned to DAV1D_PICTURE_ALIGNMENT and padding behind the planes:
++ * the buffer is requested 128-aligned plus two rows, and checked. A buffer
++ * that does not fit is given back and the pool is used for this picture.
++ */
++static int libdav1d_dr_allocator(Dav1dPicture *p, void *cookie)
++{
++    Libdav1dContext *dav1d = cookie;
++    AVCodecContext *c = dav1d->avctx;
++    const enum AVPixelFormat format = pix_fmt[p->p.layout][p->seq_hdr->hbd];
++    AVFrame *f;
++    int ret;
++
++    if (!dav1d->dr_active)
++        return libdav1d_picture_allocator(p, cookie);
++
++    f = av_frame_alloc();
++    if (!f)
++        return AVERROR(ENOMEM);
++    c->pix_fmt = format;
++    f->format = format;
++    f->width  = FFALIGN(p->p.w, 128);
++    f->height = FFALIGN(p->p.h, 128) + 2;
++    ret = ff_get_buffer(c, f, AV_GET_BUFFER_FLAG_REF);
++    if (ret >= 0 && f->buf[0] && !f->buf[1] &&
++        !((uintptr_t)f->data[0] % DAV1D_PICTURE_ALIGNMENT) &&
++        !((uintptr_t)f->data[1] % DAV1D_PICTURE_ALIGNMENT) &&
++        !((uintptr_t)f->data[2] % DAV1D_PICTURE_ALIGNMENT) &&
++        f->linesize[0] > 0 && !(f->linesize[0] % DAV1D_PICTURE_ALIGNMENT) &&
++        f->linesize[1] > 0 && !(f->linesize[1] % DAV1D_PICTURE_ALIGNMENT) &&
++        f->linesize[1] == f->linesize[2]) {
++        AVBufferRef *buf = av_buffer_ref(f->buf[0]);
++
++        p->data[0] = f->data[0];
++        p->data[1] = f->data[1];
++        p->data[2] = f->data[2];
++        p->stride[0] = f->linesize[0];
++        p->stride[1] = f->linesize[1];
++        av_frame_free(&f);
++        return buf ? libdav1d_pic_buf(p, buf, 1) : AVERROR(ENOMEM);
++    }
++    if (ret >= 0)
++        av_log(c, AV_LOG_WARNING, "get_buffer2() buffer unsuited to libdav1d, copying frames\n");
++    av_frame_free(&f);
++    dav1d->dr_active = 0;
++    return libdav1d_picture_allocator(p, cookie);
++}
++
++#ifdef DAV1D_HAVE_FRAME_SKIP
++/*
++ * Adaptive mode: step up when decoding cannot keep up with the stream
++ * 1: no in-loop filters (every frame still decoded and shown);
++ * 2: frame skipping as well (pyramid streams shown at half their rate).
++ * Lateness is the decoder's own measure: the time spent in it per packet
++ * stays above 50% of the packets' duration for about two seconds (a
++ * decoder that keeps up waits for input part of the time; one that is
++ * slower is busy for at least a frame's duration per frame). The margin is
++ * for the player: in Kodi on an S912 (8 x Cortex-A53), presentation of 60
++ * fps video stayed smooth while the decoder was busy 2-5 ms of each 16.7 ms
++ * frame and was not at 11-13 ms. The player's lateness (skip_frame and
++ * skip_loop_filter set to AVDISCARD_NONREF by Kodi, for one) does not
++ * count: it also comes from rendering, which a cheaper decode does not fix.
++ * A step is taken back when decoding has needed less than 30% (filters off)
++ * or 25% (frame skipping) of the frame duration for 20 seconds: far enough
++ * below the step up that the frame rate does not keep changing.
++ */
++static void libdav1d_adapt(AVCodecContext *c, const AVPacket *pkt)
++{
++    Libdav1dContext *dav1d = c->priv_data;
++    // A packet's duration, else the distance to the previous packet (AV1
++    // temporal units are in presentation order; Kodi, for one, sends no
++    // durations and only sets time_base), else the frame rate.
++    const AVRational tb = c->pkt_timebase.num > 0 ? c->pkt_timebase : c->time_base;
++    const int fixed = dav1d->fixed_skip >= 0 || dav1d->fixed_filters >= 0;
++    int level = dav1d->level;
++    double dur = 0., busy;
++
++    if (pkt->duration > 0 && tb.num > 0 && tb.den > 0)
++        dur = pkt->duration * av_q2d(tb);
++    else if (pkt->pts != AV_NOPTS_VALUE && dav1d->last_pts != AV_NOPTS_VALUE &&
++             pkt->pts > dav1d->last_pts && tb.num > 0 && tb.den > 0)
++        dur = (pkt->pts - dav1d->last_pts) * av_q2d(tb);
++    else if (c->framerate.num > 0 && c->framerate.den > 0)
++        dur = av_q2d(av_inv_q(c->framerate));
++    dav1d->last_pts = pkt->pts;
++
++    // time in the decoder since the previous packet; a single stall
++    // (start-up, a seek, an allocation) must not count
++    busy = (dav1d->busy_us - dav1d->busy_at_pkt) / 1e6;
++    dav1d->busy_at_pkt = dav1d->busy_us;
++    if (!dav1d->adaptive || fixed || dur <= 0. || dur >= 1.)
++        goto apply;
++    busy = FFMIN(busy, 4 * dur);
++    if (dav1d->warmup < 30) {
++        // start-up, a seek or a step change: no measure yet
++        dav1d->warmup++;
++        dav1d->busy_avg = dav1d->dur_avg = 0.;
++        dav1d->slow_run = dav1d->calm_run = 0;
++        goto apply;
++    }
++    dav1d->busy_avg = dav1d->busy_avg ? 0.95 * dav1d->busy_avg + 0.05 * busy : busy;
++    dav1d->dur_avg = dav1d->dur_avg ? 0.95 * dav1d->dur_avg + 0.05 * dur : dur;
++
++    if (dav1d->busy_avg > 0.50 * dav1d->dur_avg)
++        dav1d->slow_run++;
++    else if (dav1d->slow_run > 0)
++        dav1d->slow_run -= 2;
++    if (level > 0 && dav1d->busy_avg < (level == 1 ? 0.30 : 0.25) * dav1d->dur_avg)
++        dav1d->calm_run++;
++    else if (dav1d->calm_run > 0)
++        dav1d->calm_run = FFMAX(dav1d->calm_run - 4, 0);
++
++    if (level < dav1d->adapt_max && dav1d->slow_run * dav1d->dur_avg >= 2.) {
++        level++;
++        av_log(c, AV_LOG_WARNING, "decoding is late (%.1f ms per frame of %.1f): %s\n",
++               dav1d->busy_avg * 1e3, dav1d->dur_avg * 1e3, level == 1 ?
++               "in-loop filters off" : "frame skipping on (half frame rate)");
++        dav1d->warmup = 0;
++    } else if (level > 0 && dav1d->calm_run * dav1d->dur_avg >= 20.) {
++        level--;
++        av_log(c, AV_LOG_WARNING, "decoding keeps up (%.1f ms per frame of %.1f): %s\n",
++               dav1d->busy_avg * 1e3, dav1d->dur_avg * 1e3, level == 1 ?
++               "frame skipping off" : "in-loop filters on");
++        dav1d->warmup = 0;
++    }
++
++apply:
++    if (level != dav1d->level || (fixed && !dav1d->fixed_applied)) {
++        const int skip = dav1d->fixed_skip >= 0 ? dav1d->fixed_skip : level >= 2;
++        const int filters = dav1d->fixed_filters >= 0 ? dav1d->fixed_filters :
++                            level >= 1 ? DAV1D_INLOOPFILTER_NONE : DAV1D_INLOOPFILTER_ALL;
++        dav1d->level = level;
++        dav1d->fixed_applied = fixed;
++        dav1d_set_frame_skip(dav1d->c, skip);
++        dav1d_set_inloop_filters(dav1d->c, filters);
++    }
++}
++#endif
++
+ static void libdav1d_init_params(AVCodecContext *c, const Dav1dSequenceHeader *seq)
+ {
+     c->profile = seq->profile;
+@@ -222,8 +401,17 @@
+     dav1d_default_settings(&s);
+     s.logger.cookie = c;
+     s.logger.callback = libdav1d_log_callback;
++    dav1d->avctx = c;
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    dav1d->last_pts = AV_NOPTS_VALUE;
++#endif
++    // the application supplies buffers: decode into them (direct rendering),
++    // or copy into them (the codec announces AV_CODEC_CAP_DR1 either way)
++    dav1d->app_buffers = c->get_buffer2 &&
++                         c->get_buffer2 != avcodec_default_get_buffer2;
++    dav1d->dr_active = dav1d->dr && dav1d->app_buffers;
+     s.allocator.cookie = dav1d;
+-    s.allocator.alloc_picture_callback = libdav1d_picture_allocator;
++    s.allocator.alloc_picture_callback = libdav1d_dr_allocator;
+     s.allocator.release_picture_callback = libdav1d_picture_release;
+     s.frame_size_limit = c->max_pixels;
+     if (dav1d->apply_grain >= 0)
+@@ -243,6 +431,13 @@
+     av_log(c, AV_LOG_DEBUG, "Using %d threads, %d max_frame_delay\n",
+            s.n_threads, s.max_frame_delay);
+ 
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    if (dav1d->fixed_skip >= 0)
++        s.frame_skip = dav1d->fixed_skip;
++    if (dav1d->fixed_filters >= 0)
++        s.inloop_filters = dav1d->fixed_filters;
++#endif
++
+ #if FF_DAV1D_VERSION_AT_LEAST(6,8)
+     if (c->skip_frame >= AVDISCARD_NONKEY)
+         s.decode_frame_type = DAV1D_DECODEFRAMETYPE_KEY;
+@@ -283,6 +478,10 @@
+ 
+     dav1d_data_unref(&dav1d->data);
+     dav1d_flush(dav1d->c);
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    dav1d->warmup = 0;
++    dav1d->last_pts = AV_NOPTS_VALUE;
++#endif
+ }
+ 
+ static void libdav1d_data_free(const uint8_t *data, void *opaque) {
+@@ -314,6 +513,10 @@
+             av_packet_free(&pkt);
+             return res;
+         }
++#ifdef DAV1D_HAVE_FRAME_SKIP
++        if (pkt->size)
++            libdav1d_adapt(c, pkt);
++#endif
+ 
+         if (pkt->size) {
+             res = dav1d_data_wrap(data, pkt->data, pkt->size,
+@@ -389,17 +592,46 @@
+     enum Dav1dEventFlags event_flags = 0;
+     int res;
+ 
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    const int64_t enter_us = av_gettime_relative();
++#endif
+     do {
+         res = libdav1d_receive_frame_internal(c, p);
+     } while (res > 0);
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    dav1d->busy_us += av_gettime_relative() - enter_us;
++#endif
+ 
+     if (res < 0)
+         return res;
+ 
+     av_assert0(p->data[0] && p->allocator_data);
+ 
+-    // This requires the custom allocator above
+-    frame->buf[0] = av_buffer_ref(p->allocator_data);
++    if (dav1d->app_buffers && !((Libdav1dPicBuf *)p->allocator_data)->app) {
++        /* Picture from the pool, but the codec announces direct rendering:
++         * the application gets its own buffer, with a copy. */
++        const uint8_t *src[4] = { p->data[0], p->data[1], p->data[2] };
++        const int src_linesize[4] = { p->stride[0], p->stride[1], p->stride[1] };
++#ifdef DAV1D_HAVE_FRAME_SKIP
++        // the copy is decoding work too: adaptive mode must see it
++        const int64_t copy_us = av_gettime_relative();
++#endif
++        c->pix_fmt = pix_fmt[p->p.layout][p->seq_hdr->hbd];
++        frame->width = p->p.w;
++        frame->height = p->p.h;
++        res = ff_get_buffer(c, frame, 0);
++        if (res < 0) {
++            dav1d_picture_unref(p);
++            return res;
++        }
++        av_image_copy2(frame->data, frame->linesize, (uint8_t * const *)src, src_linesize,
++                       c->pix_fmt, p->p.w, p->p.h);
++#ifdef DAV1D_HAVE_FRAME_SKIP
++        dav1d->busy_us += av_gettime_relative() - copy_us;
++#endif
++    } else {
++    // This requires the custom allocators above
++    frame->buf[0] = av_buffer_ref(((Libdav1dPicBuf *)p->allocator_data)->buf);
+     if (!frame->buf[0]) {
+         dav1d_picture_unref(p);
+         return AVERROR(ENOMEM);
+@@ -411,6 +643,7 @@
+     frame->linesize[0] = p->stride[0];
+     frame->linesize[1] = p->stride[1];
+     frame->linesize[2] = p->stride[1];
++    }
+ 
+     dav1d_get_event_flags(dav1d->c, &event_flags);
+     if (c->pix_fmt == AV_PIX_FMT_NONE || event_flags & DAV1D_EVENT_FLAG_NEW_SEQUENCE)
+@@ -562,9 +795,12 @@
+                sizeof(fgp->codec.aom.uv_offset));
+     }
+ 
+-    res = ff_attach_decode_data(c, frame);
+-    if (res < 0)
+-        goto fail;
++    // a frame from ff_get_buffer() (the copy above) has its decode data
++    if (!frame->private_ref) {
++        res = ff_attach_decode_data(c, frame);
++        if (res < 0)
++            goto fail;
++    }
+ 
+     res = 0;
+ fail:
+@@ -603,6 +839,13 @@
+     { "filmgrain", "Apply Film Grain", OFFSET(apply_grain), AV_OPT_TYPE_BOOL, { .i64 = -1 }, -1, 1, VD | AV_OPT_FLAG_DEPRECATED },
+     { "oppoint",  "Select an operating point of the scalable bitstream", OFFSET(operating_point), AV_OPT_TYPE_INT, { .i64 = -1 }, -1, 31, VD },
+     { "alllayers", "Output all spatial layers", OFFSET(all_layers), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
++    { "dr", "Decode into the buffers of a custom get_buffer2()", OFFSET(dr), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
++#ifdef DAV1D_HAVE_FRAME_SKIP
++    { "adaptive", "When decoding cannot keep up, drop the in-loop filters, then decode at half the frame rate", OFFSET(adaptive), AV_OPT_TYPE_BOOL, { .i64 = 1 }, 0, 1, VD },
++    { "adaptive_max", "Highest adaptive step (1: in-loop filters off, 2: frame skipping)", OFFSET(adapt_max), AV_OPT_TYPE_INT, { .i64 = 2 }, 0, 2, VD },
++    { "frameskip", "Decode pyramid streams at half their frame rate (-1: adaptive)", OFFSET(fixed_skip), AV_OPT_TYPE_INT, { .i64 = -1 }, -1, 1, VD },
++    { "inloopfilters", "In-loop filters, a libdav1d Dav1dInloopFilterType mask (-1: adaptive)", OFFSET(fixed_filters), AV_OPT_TYPE_INT, { .i64 = -1 }, -1, 7, VD },
++#endif
+     { NULL }
+ };
+ 
+@@ -623,7 +866,7 @@
+     .close          = libdav1d_close,
+     .flush          = libdav1d_flush,
+     FF_CODEC_RECEIVE_FRAME_CB(libdav1d_receive_frame),
+-    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_OTHER_THREADS,
++    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY | AV_CODEC_CAP_OTHER_THREADS,
+     .caps_internal  = FF_CODEC_CAP_SETS_FRAME_PROPS |
+                       FF_CODEC_CAP_AUTO_THREADS,
+     .p.priv_class   = &libdav1d_class,
