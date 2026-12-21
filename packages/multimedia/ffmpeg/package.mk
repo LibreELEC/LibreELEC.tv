@@ -100,8 +100,8 @@ if [ "${DISPLAYSERVER}" != "x11" ]; then
 fi
 
 if listcontains "${GRAPHIC_DRIVERS}" "(nvidia|nvidia-ng)"; then
-  PKG_DEPENDS_TARGET+=" nv-codec-headers"
-  PKG_FFMPEG_NVCODEC="--enable-ffnvcodec"
+  PKG_DEPENDS_TARGET+=" nv-codec-headers llvm:host"
+  PKG_FFMPEG_NVCODEC="--enable-ffnvcodec --enable-cuda-llvm --nvcc=${TOOLCHAIN}/bin/clang"
 else
   PKG_FFMPEG_NVCODEC="--disable-ffnvcodec"
 fi
