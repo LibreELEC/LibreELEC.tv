@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libshairplay"
-PKG_VERSION="096b61ad14c90169f438e690d096e3fcf87e504e"
-PKG_SHA256="7e2b013ffe75ea2f13fb12b1aa38b8e2e8b1899ac292d57f05d7b352a3a181cf"
+PKG_VERSION="20b288ec660c1a7df56992769382e19ddb6db924"
+PKG_SHA256="f8fbf2fd94479dbd4cdeee3c888c38a7645ea2fca86f93ea1240c8f1234e71c5"
 PKG_LICENSE="LGPL-2.1-or-later"
 PKG_SITE="https://github.com/juhovh/shairplay"
 PKG_URL="https://github.com/juhovh/shairplay/archive/${PKG_VERSION}.tar.gz"
