@@ -2,8 +2,8 @@
 # Copyright (C) 2022-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="nv-codec-headers"
-PKG_VERSION="13.0.19.0"
-PKG_SHA256="13da39edb3a40ed9713ae390ca89faa2f1202c9dda869ef306a8d4383e242bee"
+PKG_VERSION="13.0.19.1"
+PKG_SHA256="eab9d02d461035a4baded23d4f2e2834e5b17934820b79cea45baaf0c85383eb"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/FFmpeg/nv-codec-headers"
 PKG_URL="https://github.com/FFmpeg/nv-codec-headers/releases/download/n${PKG_VERSION}/nv-codec-headers-${PKG_VERSION}.tar.gz"
