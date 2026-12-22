@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- the screen -->
+  <rect x="40" y="64" width="432" height="296" rx="28" fill="#64748b"/>
+  <rect x="68" y="92" width="376" height="240" rx="10" fill="#2563eb"/>
+  <!-- stand -->
+  <rect x="226" y="360" width="60" height="52" fill="#64748b"/>
+  <rect x="150" y="404" width="212" height="34" rx="17" fill="#64748b"/>
+  <!-- the pointer of the VNC app -->
+  <path d="M214 136 L214 296 L254 258 L282 320 L310 307 L282 247 L338 245 Z"
+        fill="#ffffff" stroke="#0f172a" stroke-width="12" stroke-linejoin="round"/>
+</svg>
