@@ -10,3 +10,7 @@ PKG_URL="https://files.pythonhosted.org/packages/source/${PKG_NAME:0:1}/${PKG_NA
 PKG_DEPENDS_HOST="Python3:host setuptools:host"
 PKG_LONGDESC="YAML parser and emitter for Python"
 PKG_TOOLCHAIN="python"
+
+pre_make_host() {
+  export PYYAML_FORCE_LIBYAML=0
+}
