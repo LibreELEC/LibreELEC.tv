@@ -2,8 +2,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="screen"
-PKG_VERSION="5.0.3"
-PKG_SHA256="941c98ffecdca4bff4bbd1cd6f08fbd18967353affc46521040a999dafbd39a2"
+PKG_VERSION="5.0.4"
+PKG_SHA256="8abd465f20e7f5e0eb506557bfdb8f9dea411667a34403aad20b6391c718aa21"
 PKG_LICENSE="GPL-3.0-or-later"
 PKG_SITE="https://www.gnu.org/software/screen/"
 PKG_URL="https://ftpmirror.gnu.org/screen/${PKG_NAME}-${PKG_VERSION}.tar.gz"

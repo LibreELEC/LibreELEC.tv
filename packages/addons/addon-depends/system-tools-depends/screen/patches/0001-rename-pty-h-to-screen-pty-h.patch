@@ -4,7 +4,7 @@ Date: Thu, 29 Aug 2024 09:49:06 +0000
 Subject: [PATCH] rename pty.h to screen-pty.h
 
 diff --git a/display.c b/display.c
-index a3fc962..a52ad1e 100644
+index 104de34..261c9c1 100644
 --- a/display.c
 +++ b/display.c
 @@ -47,7 +47,7 @@
@@ -17,7 +17,7 @@ index a3fc962..a52ad1e 100644
  #include "termcap.h"
  #include "tty.h"
 diff --git a/Makefile.in b/Makefile.in
-index b64a288..5312d97 100644
+index 02d4dd3..397738a 100644
 --- a/Makefile.in
 +++ b/Makefile.in
 @@ -67,7 +67,7 @@ screen: $(OFILES)
@@ -100,7 +100,7 @@ index 0000000..f72d6ea
 +
 +#endif /* SCREEN_PTY_H */
 diff --git a/tty.c b/tty.c
-index 3e0f922..ecebe84 100644
+index 74af245..01bd72d 100644
 --- a/tty.c
 +++ b/tty.c
 @@ -49,7 +49,7 @@
@@ -113,7 +113,7 @@ index 3e0f922..ecebe84 100644
  #include "tty.h"
  
 diff --git a/window.c b/window.c
-index 68fc006..e97b705 100644
+index edf32df..74fc9a4 100644
 --- a/window.c
 +++ b/window.c
 @@ -48,7 +48,7 @@
