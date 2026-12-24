@@ -3,8 +3,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vdr-plugin-restfulapi"
-PKG_VERSION="e1df9a5ad986063e1806c5bac639207947a45df5"
-PKG_SHA256="311b37907b11f54415d730b372f96977f735f8d137cf468f5d8c3f224a1929cf"
+PKG_VERSION="b64fd852df2d15ffee33a2e910fa0ec742595364"
+PKG_SHA256="26887ed91094b691afb999617c560792c528edb994182e04f7fe0437815e0cc7"
 PKG_LICENSE="GPL-2.0-only"
 PKG_SITE="https://github.com/yavdr/vdr-plugin-restfulapi"
 PKG_URL="https://github.com/yavdr/${PKG_NAME}/archive/${PKG_VERSION}.tar.gz"
