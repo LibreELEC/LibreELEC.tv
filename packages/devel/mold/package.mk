@@ -2,8 +2,8 @@
 # Copyright (C) 2022-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="mold"
-PKG_VERSION="3.0.0"
-PKG_SHA256="1dee837e227b0c3f2661def602ef8ddc0b889ae5b1d28c1ddec5f29e08e5ceb5"
+PKG_VERSION="3.1.0"
+PKG_SHA256="316190e9f5cb3d022f530fd745da2f969d6fcbdc922c7fbd25416f0e608fb399"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/rui314/mold"
 PKG_URL="https://github.com/rui314/mold/archive/refs/tags/v${PKG_VERSION}.tar.gz"
@@ -46,9 +46,6 @@ make_host() {
   local rust_host_env="${RUST_HOST//-/_}"
   export "CARGO_TARGET_${rust_host_env^^}_LINKER=${CC}"
 
-  # build the bundled zlib and zstd statically
-  export LIBZ_SYS_STATIC="1"
-
   # only link for the target arch, mold defaults to all of them
   local mold_feature
   case "${TARGET_ARCH}" in
@@ -57,20 +54,15 @@ make_host() {
     *) mold_feature="${TARGET_ARCH}" ;;
   esac
 
-  # link our mimalloc into mold ahead of libc so it provides malloc. Local libs
-  # come before std, which holds the malloc references, so --as-needed would
-  # drop it. The -as-needed modifier is unstable, allow it for mold only.
-  export RUSTC_BOOTSTRAP="mold"
-
   ${PKG_RUST_DIR}/bin/cargo rustc -v --release --locked \
-                                  --package mold-cli \
+                                  --package mold \
                                   --bin mold \
                                   --no-default-features \
-                                  --features ${mold_feature} \
+                                  --features ${mold_feature},system-allocator \
+                                  --config "target.${RUST_HOST}.mimalloc.rustc-link-lib=[]" \
                                   -- \
-                                  -Z unstable-options \
                                   -L native=${TOOLCHAIN}/lib \
-                                  -l dylib:-as-needed=mimalloc \
+                                  -l mimalloc \
                                   -C link-arg=-Wl,-rpath,${TOOLCHAIN}/lib
 }
 
@@ -78,10 +70,6 @@ makeinstall_host() {
   mkdir -p ${TOOLCHAIN}/${TARGET_NAME}/bin
     cp -a ${PKG_BUILD}/.${RUST_HOST}/target/release/mold ${TOOLCHAIN}/${TARGET_NAME}/bin/
     ln -sf mold ${TOOLCHAIN}/${TARGET_NAME}/bin/ld.mold
-
-  # mold -run finds the wrapper relative to the binary in ../lib/mold
-  mkdir -p ${TOOLCHAIN}/${TARGET_NAME}/lib/mold
-    cp -a ${PKG_BUILD}/.${RUST_HOST}/target/release/mold-wrapper.so ${TOOLCHAIN}/${TARGET_NAME}/lib/mold/
 }
 
 post_makeinstall_host() {
