@@ -2,8 +2,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="shairport-sync"
-PKG_VERSION="5.8.2"
-PKG_SHA256="076aa6f2231a48d7b88687ae9c083028eec357bdad7031e736282b5f1d061b84"
+PKG_VERSION="5.9"
+PKG_SHA256="4f64fa88742f980be8fb376938f8a5d5eab535bfb042da3184074d5ec7d0909e"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/mikebrady/shairport-sync"
 PKG_URL="https://github.com/mikebrady/shairport-sync/archive/${PKG_VERSION}.tar.gz"
