@@ -70,6 +70,11 @@ class Generator:
         self.removedPackages = {}
 
         self.check_no_deps = True
+        if any(job.get("priority", 0) != 0 for job in plan):
+            # Stable sorting preserves plan order for equal priorities.
+            # Disable the dependency-free shortcut so priority applies to all ready jobs.
+            self.work = sorted(plan, key=lambda job: job.get("priority", 0), reverse=True)
+            self.check_no_deps = False
 
         # Transform unpack info from package:target to just package - simplifying refcount generation
         # Create a map for sections, as we don't autoremove "virtual" packages

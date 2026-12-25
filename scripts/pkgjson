@@ -24,6 +24,8 @@ json_worker() {
 
     [ ${exited} -eq 1 ] && continue
 
+    [[ ${PKG_BUILD_PRIORITY} =~ ^-?[0-9]+$ ]] || die "Invalid PKG_BUILD_PRIORITY for ${PKG_NAME}"
+
     [[ ${pkgpath} =~ ^${ROOT}/${PACKAGES}/ ]] && hierarchy="global" || hierarchy="local"
 
     cat <<EOF
@@ -31,6 +33,7 @@ json_worker() {
     "name": "${PKG_NAME}",
     "hierarchy": "${hierarchy}",
     "section": "${PKG_SECTION}",
+    "priority": ${PKG_BUILD_PRIORITY},
     "bootstrap": "${PKG_DEPENDS_BOOTSTRAP}",
     "init": "${PKG_DEPENDS_INIT}",
     "host": "${PKG_DEPENDS_HOST}",

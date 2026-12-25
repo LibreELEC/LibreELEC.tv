@@ -9,9 +9,10 @@ import sys, os, codecs, json, argparse, re
 ROOT_PKG = "__root__"
 
 class LibreELEC_Package:
-    def __init__(self, name, section):
+    def __init__(self, name, section, priority=0):
         self.name = name
         self.section = section
+        self.priority = priority
         self.deps = {"bootstrap": [],
                      "init":      [],
                      "host":      [],
@@ -70,10 +71,11 @@ class LibreELEC_Package:
 # Reference material:
 # https://www.electricmonk.nl/docs/dependency_resolving_algorithm/dependency_resolving_algorithm.html
 class Node:
-    def __init__(self, name, target, section):
+    def __init__(self, name, target, section, priority=0):
         self.name = name
         self.target = target
         self.section = section
+        self.priority = priority
         self.fqname = f"{name}:{target}"
         self.edges = []
 
@@ -134,7 +136,7 @@ def loadPackages():
 
 # Create a fully formed LibreELEC_Package object
 def initPackage(package):
-    pkg = LibreELEC_Package(package["name"], package["section"])
+    pkg = LibreELEC_Package(package["name"], package["section"], int(package.get("priority", 0)))
 
     for target in ["bootstrap", "init", "host", "target"]:
         pkg.addDependencies(target, package[target])
@@ -297,7 +299,7 @@ def processPackages(args, packages):
         pkg = needed_map[pkgname]
         for target in pkg.deps:
             if pkg.deps[target]:
-                node = Node(pkgname, target, pkg.section)
+                node = Node(pkgname, target, pkg.section, pkg.priority)
                 node_map[node.fqname] = node
 
     # Ensure all referenced dependencies exist as a basic node
@@ -310,7 +312,7 @@ def processPackages(args, packages):
                     (dfq_p, dfq_t) = split_package(dfq)
                     if dfq_p in packages:
                         dpkg = packages[dfq_p]
-                        node_map[dfq] = Node(dfq_p, dfq_t, dpkg.section)
+                        node_map[dfq] = Node(dfq_p, dfq_t, dpkg.section, dpkg.priority)
                     elif not args.ignore_invalid:
                         raise Exception(f"Invalid package! Package {dfq_p} cannot be found for this PROJECT/DEVICE/ARCH")
 
@@ -329,6 +331,17 @@ def processPackages(args, packages):
                 node.addEdge(node_map[dfq])
 
     return node_map
+
+
+def propagate_priorities(nodes):
+    # A prioritized package also prioritizes its transitive prerequisites.
+    pending = [(node, node.priority) for node in nodes.values() if node.priority > 0]
+    while pending:
+        node, priority = pending.pop()
+        for dependency in node.edges:
+            if dependency.priority < priority:
+                dependency.priority = priority
+                pending.append((dependency, priority))
 
 #---------------------------------------------
 parser = argparse.ArgumentParser(description="Generate package dependency list for the requested build/install packages.    \
@@ -360,6 +373,7 @@ ALL_PACKAGES = loadPackages()
 loaded = len(ALL_PACKAGES)
 
 REQUIRED_PKGS = processPackages(args, ALL_PACKAGES)
+propagate_priorities(REQUIRED_PKGS)
 
 # Identify list of packages to build/install
 steps = [step for step in get_build_steps(args, REQUIRED_PKGS)]
@@ -377,6 +391,7 @@ if args.with_json:
         plan.append({"task": step[0],
                      "name": step[1],
                      "section": ALL_PACKAGES[pkg_name].section,
+                     "priority": REQUIRED_PKGS[step[1]].priority,
                      "wants": [d.fqname for d in REQUIRED_PKGS[step[1]].edges],
                      "unpacks": ALL_PACKAGES[pkg_name].unpacks if pkg_name in ALL_PACKAGES else []})
 

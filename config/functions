@@ -722,6 +722,7 @@ reset_pkg_vars() {
   PKG_ARCH="any"
   PKG_LICENSE="unknown"
   PKG_TOOLCHAIN="auto"
+  PKG_BUILD_PRIORITY="0"
   PKG_IS_ADDON="no"
   PKG_PYTHON_VERSION="${DEFAULT_PYTHON_VERSION}"
 }
