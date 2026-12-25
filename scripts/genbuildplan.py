@@ -34,7 +34,7 @@ class LibreELEC_Package:
         return "\n".join(parts)
 
     def addDependencies(self, target, packages):
-        for d in " ".join(packages.split()).split():
+        for d in packages.split():
             self.deps[target].append(d)
             name = d.partition(":")[0]
             if name != self.name:
