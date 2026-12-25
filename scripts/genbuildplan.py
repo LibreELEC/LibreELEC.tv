@@ -250,12 +250,10 @@ def processPackages(args, packages):
     packages[pkg["name"]] = initPackage(pkg)
 
     # Resolve reverse references that we can use to ignore unreferenced packages
-    for pkgname in packages:
-        for opkgname in packages:
-            opkg = packages[opkgname]
-            if opkg.references(pkgname):
-                if pkgname in packages:
-                    packages[pkgname].addReference(opkgname)
+    for opkgname, opkg in packages.items():
+        for pkgname in opkg.wants:
+            if pkgname in packages:
+                packages[pkgname].addReference(opkgname)
 
     # Identify unused packages
     while True:
