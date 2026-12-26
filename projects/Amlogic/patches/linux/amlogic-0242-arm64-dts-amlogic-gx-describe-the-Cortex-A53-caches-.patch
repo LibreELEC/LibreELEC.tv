@@ -1,0 +1,210 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 11:26:28 +0100
+Subject: [PATCH 242/242] arm64: dts: amlogic: gx: describe the Cortex-A53
+ caches correctly
+
+The GX device trees describe the Cortex-A53 L1 caches with 32-byte lines
+and 32 sets, which makes the kernel report 32-way caches. The Cortex-A53
+L1 caches use 64-byte lines; the 32 KB data cache is 4-way (128 sets)
+and the 32 KB instruction cache is 2-way (256 sets).
+
+On GXM (S912) both A53 clusters pointed at the same 512 KB L2 node, so
+the kernel saw one L2 shared by all eight CPUs (shared_cpu_list 0-7).
+Each cluster has its own L2 of 256 KB: add l2-cache1 for cpu4-7 and
+correct the size of the first one.
+
+Read from CCSIDR_EL1 on an S912, the same on both clusters: L1D 32 KB
+4-way 128 sets, L1I 32 KB 2-way 256 sets, L2 256 KB 16-way 256 sets.
+Pointer chases in physically contiguous memory agree: L2 latency up to
+256 KB, DRAM latency from 384 KB, 16 ways of 16 KB.
+
+The L2 size of GXBB and GXL is left as it was (512 KB, not verified).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/amlogic/meson-gx.dtsi  | 32 ++++++-------
+ arch/arm64/boot/dts/amlogic/meson-gxm.dtsi | 56 ++++++++++++++--------
+ 2 files changed, 52 insertions(+), 36 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gx.dtsi b/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
+index 3dfe0beda..9d57524a5 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
+@@ -95,12 +95,12 @@ cpu0: cpu@0 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x0>;
+ 			enable-method = "psci";
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
++			i-cache-sets = <256>;
+ 			next-level-cache = <&l2>;
+ 			clocks = <&scpi_dvfs 0>;
+ 			#cooling-cells = <2>;
+@@ -111,12 +111,12 @@ cpu1: cpu@1 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x1>;
+ 			enable-method = "psci";
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
++			i-cache-sets = <256>;
+ 			next-level-cache = <&l2>;
+ 			clocks = <&scpi_dvfs 0>;
+ 			#cooling-cells = <2>;
+@@ -127,12 +127,12 @@ cpu2: cpu@2 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x2>;
+ 			enable-method = "psci";
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
++			i-cache-sets = <256>;
+ 			next-level-cache = <&l2>;
+ 			clocks = <&scpi_dvfs 0>;
+ 			#cooling-cells = <2>;
+@@ -143,12 +143,12 @@ cpu3: cpu@3 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x3>;
+ 			enable-method = "psci";
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
++			i-cache-sets = <256>;
+ 			next-level-cache = <&l2>;
+ 			clocks = <&scpi_dvfs 0>;
+ 			#cooling-cells = <2>;
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi b/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
+index 473e564a0..2f37e7c08 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
+@@ -64,13 +64,13 @@ cpu4: cpu@100 {
+ 			reg = <0x0 0x100>;
+ 			enable-method = "psci";
+ 			capacity-dmips-mhz = <1024>;
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
+-			next-level-cache = <&l2>;
++			i-cache-sets = <256>;
++			next-level-cache = <&l2_1>;
+ 			clocks = <&scpi_dvfs 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -81,13 +81,13 @@ cpu5: cpu@101 {
+ 			reg = <0x0 0x101>;
+ 			enable-method = "psci";
+ 			capacity-dmips-mhz = <1024>;
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
+-			next-level-cache = <&l2>;
++			i-cache-sets = <256>;
++			next-level-cache = <&l2_1>;
+ 			clocks = <&scpi_dvfs 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -98,13 +98,13 @@ cpu6: cpu@102 {
+ 			reg = <0x0 0x102>;
+ 			enable-method = "psci";
+ 			capacity-dmips-mhz = <1024>;
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
+-			next-level-cache = <&l2>;
++			i-cache-sets = <256>;
++			next-level-cache = <&l2_1>;
+ 			clocks = <&scpi_dvfs 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -115,16 +115,26 @@ cpu7: cpu@103 {
+ 			reg = <0x0 0x103>;
+ 			enable-method = "psci";
+ 			capacity-dmips-mhz = <1024>;
+-			d-cache-line-size = <32>;
++			d-cache-line-size = <64>;
+ 			d-cache-size = <0x8000>;
+-			d-cache-sets = <32>;
+-			i-cache-line-size = <32>;
++			d-cache-sets = <128>;
++			i-cache-line-size = <64>;
+ 			i-cache-size = <0x8000>;
+-			i-cache-sets = <32>;
+-			next-level-cache = <&l2>;
++			i-cache-sets = <256>;
++			next-level-cache = <&l2_1>;
+ 			clocks = <&scpi_dvfs 1>;
+ 			#cooling-cells = <2>;
+ 		};
++
++		/* Each A53 cluster has its own 256 KB L2 (CCSIDR_EL1: 16 ways, 256 sets) */
++		l2_1: l2-cache1 {
++			compatible = "cache";
++			cache-level = <2>;
++			cache-unified;
++			cache-size = <0x40000>; /* L2. 256 KB */
++			cache-line-size = <64>;
++			cache-sets = <256>;
++		};
+ 	};
+ 
+ 	/*
+@@ -227,6 +237,12 @@ map1 {
+ 	};
+ };
+ 
++/* cpu0-3 */
++&l2 {
++	cache-size = <0x40000>; /* L2. 256 KB */
++	cache-sets = <256>;
++};
++
+ &saradc {
+ 	compatible = "amlogic,meson-gxm-saradc", "amlogic,meson-saradc";
+ };
+-- 
+2.56.1
+
