@@ -2,8 +2,8 @@
 # Copyright (C) 2020-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="bottom"
-PKG_VERSION="0.16.0"
-PKG_SHA256="1cf138373d1ae7b6f7cf031bd5b00559c88ecfc8c078a496406c7ae88242f54b"
+PKG_VERSION="0.16.1"
+PKG_SHA256="01dc61db74b9ad9d202ec8d095c6a8cb8fcdc56bdd3eef79e271d67de9a9c72f"
 PKG_LICENSE="MIT"
 PKG_SITE="https://github.com/ClementTsang/bottom"
 PKG_URL="https://github.com/ClementTsang/bottom/archive/${PKG_VERSION}.tar.gz"
