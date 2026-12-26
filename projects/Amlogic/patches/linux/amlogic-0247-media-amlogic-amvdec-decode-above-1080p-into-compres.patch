@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 18:17:57 +0100
+Subject: [PATCH 247/249] media: amlogic: amvdec: decode above 1080p into
+ compressed buffers by default
+
+The HEVC core decodes HEVC and VP9 either into NV12 or into compressed
+frame buffers (AM21B on GXL and GXM). 8-bit streams used NV12, where the
+core also reads its references uncompressed. At 4K that costs more DDR
+time than the core has: a 4K60 stream could not be decoded in real time
+although the core, at 666.67 MHz, manages about one pixel per clock.
+
+Measured on GXM (S912) with FFmpeg's v4l2request hwaccel, frames kept in
+the decoder, decode rate and mean time in the core per picture:
+
+  stream                       NV12              compressed
+  YouTube VP9 4K60, 18.5 Mb/s  50 fps, 17.3 ms   67 fps, 12.7 ms
+  HEVC 8-bit 4K60, 12.4 Mb/s   54 fps, 16.7 ms   66 fps, 13.6 ms
+  VP9 1080p60                  195 fps, 4.1 ms   (stays NV12)
+
+In Kodi the YouTube 4K60 VP9 stream went from 47 to 59.5 presented
+frames per second (60 Hz display, direct to plane).
+
+Make the compressed format the default CAPTURE format for streams larger
+than 1920x1088 where the codec offers it. Userspace takes the driver's
+default (FFmpeg does) or sets a CAPTURE format itself, which is still
+honoured. The fbc_default parameter selects NV12 always (0), the new
+behaviour (1, default) or compressed at every size (2).
+
+The default is chosen again whenever the coded format or size is set,
+and the CAPTURE format is now validated against the new coded format
+instead of the previous one.
+
+10-bit streams already used the compressed format. The meson DRM video
+plane shows it through the VD1 AFBC decoder; colour bars read back from
+the VPP probe match the NV12 path.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../media/platform/amlogic/amvdec/amvdec.c    | 43 ++++++++++++++++---
+ 1 file changed, 37 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/amvdec.c b/drivers/media/platform/amlogic/amvdec/amvdec.c
+index e092e8714..b624fbef6 100644
+--- a/drivers/media/platform/amlogic/amvdec/amvdec.c
++++ b/drivers/media/platform/amlogic/amvdec/amvdec.c
+@@ -654,6 +654,34 @@ vdec_supports_pixfmt_cap(const struct amvdec_format *fmt_out, u32 pixfmt_cap)
+ 	return 0;
+ }
+ 
++/*
++ * The HEVC core decodes into NV12 or into compressed frame buffers (AM21B on
++ * GXL and GXM). With NV12 it reads its references uncompressed, and above
++ * 1080p that costs more DDR time than the core has: on GXM a 4K60 VP9
++ * stream took 17.3 ms per picture in the core with NV12 and 12.7 ms with
++ * compressed buffers, at the same 666.67 MHz. So prefer the compressed
++ * format where it matters. Userspace that sets a CAPTURE format keeps its
++ * choice.
++ *
++ * 0: NV12 by default, 1: compressed above 1920x1088, 2: compressed always
++ */
++static unsigned int fbc_default = 1;
++module_param(fbc_default, uint, 0644);
++MODULE_PARM_DESC(fbc_default,
++		 "Default CAPTURE format where compressed frame buffers exist: 0 NV12, 1 compressed above 1920x1088 (default), 2 always compressed");
++
++static u32 vdec_default_pixfmt_cap(const struct amvdec_format *fmt_out,
++				   u32 width, u32 height)
++{
++	unsigned int mode = READ_ONCE(fbc_default);
++
++	if (mode && vdec_supports_pixfmt_cap(fmt_out, V4L2_PIX_FMT_AM21B) &&
++	    (mode > 1 || width * height > 1920 * 1088))
++		return V4L2_PIX_FMT_AM21B;
++
++	return fmt_out->pixfmts_cap[0];
++}
++
+ static const struct amvdec_format *
+ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 		    struct v4l2_format *f)
+@@ -698,7 +726,9 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		fmt_out = sess->fmt_out;
+ 		if (!vdec_supports_pixfmt_cap(fmt_out, pixmp->pixelformat))
+-			pixmp->pixelformat = fmt_out->pixfmts_cap[0];
++			pixmp->pixelformat =
++				vdec_default_pixfmt_cap(fmt_out, pixmp->width,
++							pixmp->height);
+ 
+ 		memset(pfmt[1].reserved, 0, sizeof(pfmt[1].reserved));
+ 		if (pixmp->pixelformat == V4L2_PIX_FMT_NV12M) {
+@@ -800,7 +830,9 @@ static int vdec_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 
+ 	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		pixfmt_out = pixmp->pixelformat;
+-		pixfmt_cap = sess->pixfmt_cap;
++		/* A new coded format or size selects the default again */
++		pixfmt_cap = vdec_default_pixfmt_cap(fmt_out, orig_pixmp.width,
++						     orig_pixmp.height);
+ 	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		pixfmt_cap = pixmp->pixelformat;
+ 		pixfmt_out = sess->fmt_out->pixfmt;
+@@ -822,6 +854,8 @@ static int vdec_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 		sess->quantization = pixmp->quantization;
+ 		sess->xfer_func = pixmp->xfer_func;
+ 		sess->src_buffer_size = pixmp->plane_fmt[0].sizeimage;
++		/* The CAPTURE format below is checked against this codec */
++		sess->fmt_out = fmt_out;
+ 	}
+ 
+ 	memset(&format, 0, sizeof(format));
+@@ -835,10 +869,7 @@ static int vdec_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 	sess->width = format.fmt.pix_mp.width;
+ 	sess->height = format.fmt.pix_mp.height;
+ 
+-	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+-		sess->fmt_out = fmt_out;
+-	else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
+-		sess->pixfmt_cap = format.fmt.pix_mp.pixelformat;
++	sess->pixfmt_cap = format.fmt.pix_mp.pixelformat;
+ 
+ 	return 0;
+ }
+-- 
+2.56.1
+
