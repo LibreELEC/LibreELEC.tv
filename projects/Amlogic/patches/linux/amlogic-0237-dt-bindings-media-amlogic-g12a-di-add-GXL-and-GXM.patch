@@ -1,0 +1,110 @@
+From f5c46f81aa10143641006165b52a5f225461ec85 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:29:28 +0100
+Subject: [PATCH 237/240] dt-bindings: media: amlogic,g12a-di: add GXL and GXM
+
+The GXL and GXM SoCs have an older version of the G12A deinterlacer. One
+interrupt signals both of its stages, and its post stage reads the
+current field through the VD1 interface of the video output.
+
+It takes no clocks: the GX clock controller does not model VPU_CLKB, and
+the VPU interrupt clock gate is shared with the video output, which does
+not reference it on GX.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../bindings/media/amlogic,g12a-di.yaml       | 46 ++++++++++++++++---
+ 1 file changed, 40 insertions(+), 6 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/media/amlogic,g12a-di.yaml b/Documentation/devicetree/bindings/media/amlogic,g12a-di.yaml
+index 80407f052..9e1ab9271 100644
+--- a/Documentation/devicetree/bindings/media/amlogic,g12a-di.yaml
++++ b/Documentation/devicetree/bindings/media/amlogic,g12a-di.yaml
+@@ -4,19 +4,23 @@
+ $id: http://devicetree.org/schemas/media/amlogic,g12a-di.yaml#
+ $schema: http://devicetree.org/meta-schemas/core.yaml#
+ 
+-title: Amlogic G12A/G12B/SM1/S4 video deinterlacer
++title: Amlogic GXL/GXM/G12A/G12B/SM1/S4 video deinterlacer
+ 
+ maintainers:
+   - Christian Hewitt <christianshewitt@gmail.com>
+ 
+ description:
+-  The video deinterlacer (DI) of the Amlogic G12A, G12B, SM1 and S4 SoCs reads
+-  interlaced frames from memory and writes progressive frames back to
+-  memory. Its registers are part of the VPU register space.
++  The video deinterlacer (DI) of the Amlogic GXL, GXM, G12A, G12B, SM1 and S4
++  SoCs reads interlaced frames from memory and writes progressive frames back
++  to memory. Its registers are part of the VPU register space. On GXL and GXM
++  the post stage reads the current field through the VD1 interface of the
++  video output, and one interrupt signals both stages.
+ 
+ properties:
+   compatible:
+     enum:
++      - amlogic,gxl-di
++      - amlogic,gxm-di
+       - amlogic,g12a-di
+       - amlogic,g12b-di
+       - amlogic,sm1-di
+@@ -26,11 +30,13 @@ properties:
+     maxItems: 1
+ 
+   interrupts:
++    minItems: 1
+     items:
+       - description: pre-processing done
+       - description: post-processing done
+ 
+   interrupt-names:
++    minItems: 1
+     items:
+       - const: pre
+       - const: post
+@@ -61,12 +67,40 @@ required:
+   - reg
+   - interrupts
+   - interrupt-names
+-  - clocks
+-  - clock-names
+   - power-domains
+   - amlogic,canvas
+ 
+ allOf:
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - amlogic,gxl-di
++              - amlogic,gxm-di
++    then:
++      description:
++        The GX clock controller does not model VPU_CLKB, and the VPU
++        interrupt clock gate is shared with the video output, which on GX
++        does not reference it. The deinterlacer must not gate it, so it
++        takes no clocks; both are left running by the bootloader.
++      properties:
++        interrupts:
++          maxItems: 1
++        interrupt-names:
++          maxItems: 1
++        clocks: false
++        clock-names: false
++    else:
++      properties:
++        interrupts:
++          minItems: 2
++        interrupt-names:
++          minItems: 2
++      required:
++        - clocks
++        - clock-names
++
+   - if:
+       properties:
+         compatible:
+-- 
+2.56.1
+
