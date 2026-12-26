@@ -4,7 +4,7 @@
 PKG_NAME="usbmuxd"
 PKG_VERSION="78a75a31a6c016782a7aeb82cc14b331a7adbc83"
 PKG_SHA256="4026b417ae50000ea9f885f66ccfb27a959d16ba1c4da3bd9595261afef12a60"
-PKG_REV="1"
+PKG_REV="2"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-only OR GPL-3.0-only"
 PKG_SITE="http://www.libimobiledevice.org"
