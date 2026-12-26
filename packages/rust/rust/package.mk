@@ -2,8 +2,8 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="rust"
-PKG_VERSION="1.100.1"
-PKG_SHA256="67a6e519b177b5f62cb3685a200527fc0fc685df40a33ca2017f14bafd6bf710"
+PKG_VERSION="1.101.0"
+PKG_SHA256="83da4a5bfe2f4e7982e03cf7ba803006a6e7d288a1c7b6d8a98ebcb2eb5a0edf"
 PKG_LICENSE="MIT OR Apache-2.0"
 PKG_SITE="https://www.rust-lang.org"
 PKG_URL="https://static.rust-lang.org/dist/rustc-${PKG_VERSION}-src.tar.gz"
@@ -47,7 +47,7 @@ pre_configure_host() {
 configure_host() {
 
   cat >${PKG_BUILD}/config.toml  <<END
-change-id = 162423
+change-id = 163731
 
 [llvm]
 download-ci-llvm = false
