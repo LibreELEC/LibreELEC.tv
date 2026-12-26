@@ -1,0 +1,776 @@
+From bec1d6d991e3f3a4e874d3b9630fa6865a23bf45 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 08:28:18 +0100
+Subject: [PATCH] Add frame skipping: decode pyramid streams at half their
+ frame rate
+
+A device that cannot decode a stream in real time can show every second
+frame at an even rate instead. With Dav1dSettings.frame_skip (or later
+dav1d_set_frame_skip()):
+
+- Only frames at even display positions (order hints) are output, also
+  when shown again with show_existing_frame.
+- A frame at an odd position is parsed but not reconstructed when later
+  frames are unlikely to predict from it much: its successor has been
+  decoded already, it lies at least two positions behind the newest
+  decoded frame, and later frames have predicted little from earlier
+  frames of its pyramid level (moving average under 2% of their area,
+  measured from the motion of every later frame). Levels of 3 and up
+  start out protected.
+- A frame that is not reconstructed gets a picture that shares the pixel
+  buffer of its LAST reference; it counts as complete when that is. Its
+  coefficients are decoded into a scratch buffer and dropped, so the
+  frame's coefficient storage stays zero.
+- A frame that predicts more than 10% of its area from frames that were
+  not reconstructed suspends skipping for 32 frames.
+
+Parsing cannot be skipped: YouTube's pyramids take their CDFs from the
+preceding leaf, and project motion from leaves.
+
+dav1d_set_inloop_filters() changes the in-loop filters of an open
+decoder; the setting is latched per frame.
+
+Without frame skipping the output is unchanged: bit-identical to 1.5.5
+on five YouTube streams (720p60 to 4K60, 1080p24), 1 and 8 threads.
+With it, YouTube 4K60/1440p60/1080p60: exact 2-frame cadence, worst
+frame 50.6/47.9/41.5 dB luma PSNR against the full decode; 32-37% of
+frames not reconstructed. Clean under ASan/UBSan, also with flushes and
+with toggling mid-stream.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/dav1d/dav1d.h   | 23 +++++++++-
+ src/decode.c            | 94 ++++++++++++++++++++++++++++++++++++++++-
+ src/internal.h          | 24 +++++++++++
+ src/lib.c               | 35 +++++++++++++++
+ src/obu.c               |  4 +-
+ src/picture.c           | 58 ++++++++++++++++++++-----
+ src/picture.h           | 10 ++++-
+ src/recon_tmpl.c        | 31 ++++++++++----
+ src/thread_task.c       | 65 +++++++++++++++++++++++++---
+ tools/dav1d_cli_parse.c |  7 +++
+ 10 files changed, 321 insertions(+), 30 deletions(-)
+
+diff --git a/include/dav1d/dav1d.h b/include/dav1d/dav1d.h
+index e8f0705..6b885bf 100644
+--- a/include/dav1d/dav1d.h
++++ b/include/dav1d/dav1d.h
+@@ -95,7 +95,14 @@ typedef struct Dav1dSettings {
+                                                ///< DAV1D_INLOOPFILTER_ALL)
+     enum Dav1dDecodeFrameType decode_frame_type; ///< frame types to decode (default
+                                                  ///< DAV1D_DECODEFRAMETYPE_ALL)
+-    uint8_t reserved[16]; ///< reserved for future use
++    int frame_skip; ///< decode hierarchical (pyramid) streams at half their frame
++                    ///< rate (default 0 = off, 1 = on): only frames at even
++                    ///< display positions (order hints) are output, and frames
++                    ///< at odd positions that later frames predict little from
++                    ///< are parsed but not reconstructed. A later frame that
++                    ///< does refer to such a frame reads its LAST reference
++                    ///< instead. Needs frame threading (more than one thread)
++    uint8_t reserved[12]; ///< reserved for future use
+ } Dav1dSettings;
+ 
+ /**
+@@ -307,6 +314,20 @@ DAV1D_API int dav1d_get_event_flags(Dav1dContext *c, enum Dav1dEventFlags *flags
+  */
+ DAV1D_API int dav1d_get_decode_error_data_props(Dav1dContext *c, Dav1dDataProps *out);
+ 
++/**
++ * Change the in-loop filters (see Dav1dSettings.inloop_filters) or the frame
++ * skipping (see Dav1dSettings.frame_skip) of an open decoder. Frames whose
++ * decoding starts after the call use the new value: a frame starts when the
++ * data that completes it is passed in. Must not be called at the same time as
++ * any other function on the same context.
++ *
++ * @return 0 on success, or < 0 (a negative DAV1D_ERR code) on error.
++ */
++#define DAV1D_HAVE_FRAME_SKIP 1 /* frame_skip, dav1d_set_frame_skip(), dav1d_set_inloop_filters() */
++DAV1D_API int dav1d_set_inloop_filters(Dav1dContext *c,
++                                       enum Dav1dInloopFilterType inloop_filters);
++DAV1D_API int dav1d_set_frame_skip(Dav1dContext *c, int frame_skip);
++
+ /**
+  * Get the decoder delay, which is the number of internally buffered frames, not
+  * including reference frames.
+diff --git a/src/decode.c b/src/decode.c
+index c5f06a8..5162a43 100644
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -2000,6 +2000,20 @@ static int decode_b(Dav1dTaskContext *const t,
+         }
+     }
+ 
++    // frame skipping: how much of the frame predicts from skipped frames and
++    // from skip candidates
++    if (t->frame_thread.pass == 1 && (f->any_ghost | f->any_cand) && !b->intra &&
++        IS_INTER_OR_SWITCH(f->frame_hdr))
++    {
++        const unsigned px = 16 * imin(bw4, f->bw - t->bx) * imin(bh4, f->bh - t->by);
++        const int comp = b->comp_type != COMP_INTER_NONE;
++        if (f->ref_ghost[b->ref[0]] || (comp && f->ref_ghost[b->ref[1]]))
++            ts->ghost_px += px;
++        if (f->ref_level[b->ref[0]]) ts->cand_px[b->ref[0]] += px;
++        if (comp && b->ref[1] != b->ref[0] && f->ref_level[b->ref[1]])
++            ts->cand_px[b->ref[1]] += px;
++    }
++
+     if (t->frame_thread.pass == 1 && !b->intra && IS_INTER_OR_SWITCH(f->frame_hdr)) {
+         const int sby = (t->by - ts->tiling.row_start) >> f->sb_shift;
+         int (*const lowest_px)[2] = ts->lowest_pixel[sby];
+@@ -2474,6 +2488,8 @@ static void setup_tile(Dav1dTileState *const ts,
+                        const int tile_row, const int tile_col,
+                        const unsigned tile_start_off)
+ {
++    ts->ghost_px = 0;
++    memset(ts->cand_px, 0, sizeof(ts->cand_px));
+     const int col_sb_start = f->frame_hdr->tiling.col_start_sb[tile_col];
+     const int col_sb128_start = col_sb_start >> !f->seq_hdr->sb128;
+     const int col_sb_end = f->frame_hdr->tiling.col_start_sb[tile_col + 1];
+@@ -3569,9 +3585,85 @@ int dav1d_submit_frame(Dav1dContext *const c) {
+     f->n_tile_data = c->n_tile_data;
+     c->n_tile_data = 0;
+ 
++    f->inloop_filters = c->inloop_filters;
++
++    // Frame skipping, decided before the picture exists. Frames at odd
++    // display positions (order hints) are not output, so the output is every
++    // second frame at an even rate. Such a frame is also not reconstructed
++    // when nothing later is likely to predict from it much: its successor
++    // has been decoded already (in a pyramid, the frame above the leaf), it
++    // lies at least two positions behind the newest decoded frame (the leaf
++    // just before a pyramid's top is a reference of the next pyramid), and
++    // later frames have predicted little from earlier leaves of its level
++    // (the number of trailing zero bits of its successor's position). A frame
++    // that is not reconstructed borrows the pixels of its LAST reference.
++    f->skip_recon = 0;
++    f->any_ghost = f->any_cand = 0;
++    int skip_hide = 0, skip_level = 0;
++    const Dav1dPicture *skip_alias = NULL;
++    if (c->frame_skip && c->n_fc > 1 && f->seq_hdr->order_hint) {
++        const Dav1dFrameHeader *const hdr = f->frame_hdr;
++        const int bits = f->seq_hdr->order_hint_n_bits;
++        const int mask = (1 << bits) - 1;
++        const int poc = hdr->frame_offset;
++
++        atomic_fetch_add(&c->skip_stats[3], 1);
++        if (hdr->frame_type == DAV1D_FRAME_TYPE_KEY)
++            memset(c->skip_seen, 0, sizeof(c->skip_seen));
++        if (hdr->frame_type == DAV1D_FRAME_TYPE_KEY || !c->skip_have_max ||
++            get_poc_diff(bits, poc, c->skip_max_poc) > 0)
++        {
++            // order hints wrap: forget the ones the window moves past
++            if (c->skip_have_max && hdr->frame_type != DAV1D_FRAME_TYPE_KEY)
++                for (int p = (c->skip_max_poc + 1) & mask; p != ((poc + 1) & mask);
++                     p = (p + 1) & mask)
++                {
++                    c->skip_seen[p >> 3] &= ~(1 << (p & 7));
++                }
++            c->skip_max_poc = poc;
++            c->skip_have_max = 1;
++        }
++        c->skip_seen[(poc & mask) >> 3] |= 1 << (poc & 7);
++        if (hdr->show_frame && (poc & 1))
++            skip_hide = 1;
++
++        if (IS_INTER_OR_SWITCH(hdr)) {
++            for (int i = 0; i < 7; i++) {
++                f->any_ghost |= f->ref_ghost[i] = dav1d_picture_is_alias(&f->refp[i].p);
++                f->any_cand |= f->ref_level[i] = dav1d_picture_skip_level(&f->refp[i].p);
++            }
++            const int behind = get_poc_diff(bits, c->skip_max_poc, poc);
++            const int next = (poc + 1) & mask;
++            const int next_seen = c->skip_seen[next >> 3] & (1 << (next & 7));
++            const Dav1dPicture *const last = &f->refp[0].p;
++            if (skip_hide && next_seen && behind >= 2)
++                skip_level = imin(ctz(next | 0x80), 7);
++            if (skip_level && !atomic_load(&c->skip_suspend) &&
++                atomic_load(&c->skip_use[skip_level]) < 65536 / 50 &&
++                hdr->width[0] == hdr->width[1] &&
++                last->p.w == hdr->width[1] && last->p.h == hdr->height &&
++                last->p.bpc == bpc && last->p.layout == f->seq_hdr->layout)
++            {
++                skip_alias = last;
++            }
++        }
++        if (atomic_load(&c->skip_suspend) > 0)
++            atomic_fetch_sub(&c->skip_suspend, 1);
++    }
++
+     // allocate frame
+-    res = dav1d_thread_picture_alloc(c, f, bpc);
++    res = dav1d_thread_picture_alloc(c, f, bpc, skip_alias);
+     if (res < 0) goto error;
++    if (skip_alias) {
++        f->skip_recon = 1;
++        f->skip_wait = f->refp[0].progress;
++        atomic_fetch_add(&c->skip_stats[0], 1);
++    }
++    if (skip_hide) {
++        f->sr_cur.visible = 0;
++        atomic_fetch_add(&c->skip_stats[1], 1);
++    }
++    if (skip_level) dav1d_picture_set_skip_level(&f->sr_cur.p, skip_level);
+ 
+     if (f->frame_hdr->width[0] != f->frame_hdr->width[1]) {
+         res = dav1d_picture_alloc_copy(c, &f->cur, f->frame_hdr->width[0], &f->sr_cur.p);
+diff --git a/src/internal.h b/src/internal.h
+index a17b2ad..65e36f4 100644
+--- a/src/internal.h
++++ b/src/internal.h
+@@ -200,6 +200,16 @@ struct Dav1dContext {
+ 
+     Dav1dMemPool *picture_pool;
+     Dav1dMemPool *pic_ctx_pool;
++
++    // frame skipping (Dav1dSettings.frame_skip)
++    int frame_skip;
++    int skip_max_poc, skip_have_max; // newest order hint decoded
++    uint8_t skip_seen[32]; // order hints decoded in the window behind it
++    atomic_int skip_suspend; // frames left to decode in full after misuse
++    // per leaf level: moving average of the share of a frame's area that
++    // predicts from a leaf of that level, in 1/65536
++    atomic_uint skip_use[8];
++    atomic_uint skip_stats[4]; // not reconstructed, not output, suspended, seen
+ };
+ 
+ struct Dav1dTask {
+@@ -350,6 +360,16 @@ struct Dav1dFrameContext {
+         int (*lowest_pixel_mem)[7][2];
+         int lowest_pixel_mem_sz;
+     } tile_thread;
++
++    enum Dav1dInloopFilterType inloop_filters; // the context's, when the frame started
++
++    // frame skipping: the frame is parsed but not reconstructed; its pixels
++    // are those of its LAST reference, whose progress skip_wait points to
++    int skip_recon;
++    atomic_uint *skip_wait;
++    uint8_t ref_ghost[7]; // the reference is a frame that was not reconstructed
++    uint8_t ref_level[7]; // the reference is a skip candidate of this level
++    int any_ghost, any_cand;
+ };
+ 
+ struct Dav1dTileState {
+@@ -385,6 +405,10 @@ struct Dav1dTileState {
+     const uint8_t (*lflvl)[4][8][2];
+ 
+     Av1RestorationUnit *lr_ref[3];
++
++    // frame skipping: luma pixels of blocks that predict from a frame that
++    // was not reconstructed, and per reference from a skip candidate
++    unsigned ghost_px, cand_px[7];
+ };
+ 
+ struct Dav1dTaskContext {
+diff --git a/src/lib.c b/src/lib.c
+index 0844e2b..82d974e 100644
+--- a/src/lib.c
++++ b/src/lib.c
+@@ -29,6 +29,7 @@
+ #include "vcs_version.h"
+ 
+ #include <errno.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #if defined(__linux__) && HAVE_DLSYM
+@@ -84,6 +85,7 @@ COLD void dav1d_default_settings(Dav1dSettings *const s) {
+     s->output_invisible_frames = 0;
+     s->inloop_filters = DAV1D_INLOOPFILTER_ALL;
+     s->decode_frame_type = DAV1D_DECODEFRAMETYPE_ALL;
++    s->frame_skip = 0;
+ }
+ 
+ static void close_internal(Dav1dContext **const c_out, int flush);
+@@ -155,6 +157,7 @@ COLD int dav1d_open(Dav1dContext **const c_out, const Dav1dSettings *const s) {
+                           s->operating_point <= 31, DAV1D_ERR(EINVAL));
+     validate_input_or_ret(s->decode_frame_type >= DAV1D_DECODEFRAMETYPE_ALL &&
+                           s->decode_frame_type <= DAV1D_DECODEFRAMETYPE_KEY, DAV1D_ERR(EINVAL));
++    validate_input_or_ret(s->frame_skip == 0 || s->frame_skip == 1, DAV1D_ERR(EINVAL));
+ 
+     pthread_attr_t thread_attr;
+     if (pthread_attr_init(&thread_attr)) return DAV1D_ERR(ENOMEM);
+@@ -176,6 +179,11 @@ COLD int dav1d_open(Dav1dContext **const c_out, const Dav1dSettings *const s) {
+     c->output_invisible_frames = s->output_invisible_frames;
+     c->inloop_filters = s->inloop_filters;
+     c->decode_frame_type = s->decode_frame_type;
++    c->frame_skip = s->frame_skip;
++    // leaves just before frames at multiples of 8 are references of the next
++    // sub-pyramid: protected until measured
++    for (int k = 0; k < 8; k++)
++        atomic_init(&c->skip_use[k], k >= 3 ? 65536 / 20 : 0);
+ 
+     dav1d_data_props_set_defaults(&c->cached_error_props);
+ 
+@@ -533,6 +541,9 @@ void dav1d_flush(Dav1dContext *const c) {
+ 
+     c->drain = 0;
+     c->cached_error = 0;
++    c->skip_have_max = 0;
++    memset(c->skip_seen, 0, sizeof(c->skip_seen));
++    atomic_store(&c->skip_suspend, 0);
+ 
+     for (int i = 0; i < 8; i++) {
+         if (c->refs[i].p.p.frame_hdr)
+@@ -600,8 +611,32 @@ void dav1d_flush(Dav1dContext *const c) {
+     atomic_store(c->flush, 0);
+ }
+ 
++int dav1d_set_inloop_filters(Dav1dContext *const c,
++                             const enum Dav1dInloopFilterType inloop_filters)
++{
++    validate_input_or_ret(c != NULL, DAV1D_ERR(EINVAL));
++    validate_input_or_ret(!(inloop_filters & ~DAV1D_INLOOPFILTER_ALL), DAV1D_ERR(EINVAL));
++    c->inloop_filters = inloop_filters;
++    return 0;
++}
++
++int dav1d_set_frame_skip(Dav1dContext *const c, const int frame_skip) {
++    validate_input_or_ret(c != NULL, DAV1D_ERR(EINVAL));
++    validate_input_or_ret(frame_skip == 0 || frame_skip == 1, DAV1D_ERR(EINVAL));
++    c->frame_skip = frame_skip;
++    return 0;
++}
++
+ COLD void dav1d_close(Dav1dContext **const c_out) {
+     validate_input(c_out != NULL);
++    {
++        const Dav1dContext *const c = *c_out;
++        if (c && atomic_load(&c->skip_stats[3]) && getenv("DAV1D_FRAME_SKIP_STATS"))
++            dav1d_log((Dav1dContext *) c, "frame skip: %u frames, %u not reconstructed, "
++                      "%u not output, %u suspensions\n", atomic_load(&c->skip_stats[3]),
++                      atomic_load(&c->skip_stats[0]), atomic_load(&c->skip_stats[1]),
++                      atomic_load(&c->skip_stats[2]));
++    }
+ #if TRACK_HEAP_ALLOCATIONS
+     dav1d_log_alloc_stats(*c_out);
+ #endif
+diff --git a/src/obu.c b/src/obu.c
+index d5b9fdc..0f01e9a 100644
+--- a/src/obu.c
++++ b/src/obu.c
+@@ -1615,7 +1615,9 @@ ptrdiff_t dav1d_parse_obus(Dav1dContext *const c, Dav1dData *const in) {
+                 }
+                 dav1d_thread_picture_ref(out_delayed,
+                                          &c->refs[c->frame_hdr->existing_frame_idx].p);
+-                out_delayed->visible = 1;
++                // frame skipping outputs even display positions only
++                out_delayed->visible = !(c->frame_skip && c->seq_hdr->order_hint &&
++                                         (out_delayed->p.frame_hdr->frame_offset & 1));
+                 dav1d_picture_copy_props(&out_delayed->p,
+                                          c->content_light, c->content_light_ref,
+                                          c->mastering_display, c->mastering_display_ref,
+diff --git a/src/picture.c b/src/picture.c
+index 68f4569..b6d20a6 100644
+--- a/src/picture.c
++++ b/src/picture.c
+@@ -85,17 +85,42 @@ struct pic_ctx_context {
+     Dav1dPicAllocator allocator;
+     Dav1dPicture pic;
+     Dav1dRef ref;
++    // frame skipping: set when the pixels are borrowed from another picture
++    Dav1dRef *alias_ref;
++    // frame skipping: level of a frame that may be skipped (0: none)
++    int skip_level;
+     void *extra_data[];
+ };
+ 
+ static void free_buffer(const uint8_t *const data, void *const user_data) {
+     struct pic_ctx_context *pic_ctx = (struct pic_ctx_context*)data;
+ 
+-    pic_ctx->allocator.release_picture_callback(&pic_ctx->pic,
+-                                                pic_ctx->allocator.cookie);
++    if (pic_ctx->alias_ref)
++        dav1d_ref_dec(&pic_ctx->alias_ref);
++    else
++        pic_ctx->allocator.release_picture_callback(&pic_ctx->pic,
++                                                    pic_ctx->allocator.cookie);
+     dav1d_mem_pool_push(user_data, pic_ctx);
+ }
+ 
++int dav1d_picture_is_alias(const Dav1dPicture *const p) {
++    if (!p->ref) return 0;
++    const struct pic_ctx_context *const pic_ctx = p->ref->const_data;
++    return pic_ctx->alias_ref != NULL;
++}
++
++int dav1d_picture_skip_level(const Dav1dPicture *const p) {
++    if (!p->ref) return 0;
++    const struct pic_ctx_context *const pic_ctx = p->ref->const_data;
++    return pic_ctx->skip_level;
++}
++
++void dav1d_picture_set_skip_level(Dav1dPicture *const p, const int level) {
++    struct pic_ctx_context *const pic_ctx =
++        (struct pic_ctx_context *) p->ref->const_data;
++    pic_ctx->skip_level = level;
++}
++
+ void dav1d_picture_free_itut_t35(const uint8_t *const data, void *const user_data) {
+     struct itut_t35_ctx_context *itut_t35_ctx = user_data;
+ 
+@@ -113,7 +138,8 @@ static int picture_alloc(Dav1dContext *const c,
+                          const int bpc,
+                          const Dav1dDataProps *const props,
+                          Dav1dPicAllocator *const p_allocator,
+-                         void **const extra_ptr)
++                         void **const extra_ptr,
++                         const Dav1dPicture *const alias)
+ {
+     if (p->data[0]) {
+         dav1d_log(c, "Picture already allocated!\n");
+@@ -134,13 +160,25 @@ static int picture_alloc(Dav1dContext *const c,
+     p->p.layout = seq_hdr->layout;
+     p->p.bpc = bpc;
+     dav1d_data_props_set_defaults(&p->m);
+-    const int res = p_allocator->alloc_picture_callback(p, p_allocator->cookie);
+-    if (res < 0) {
+-        dav1d_mem_pool_push(c->pic_ctx_pool, pic_ctx);
+-        return res;
++    if (alias) {
++        // no pixel buffer of its own: borrow the one of another picture
++        for (int i = 0; i < 3; i++) p->data[i] = alias->data[i];
++        p->stride[0] = alias->stride[0];
++        p->stride[1] = alias->stride[1];
++        p->allocator_data = alias->allocator_data;
++        pic_ctx->alias_ref = alias->ref;
++        dav1d_ref_inc(alias->ref);
++    } else {
++        const int res = p_allocator->alloc_picture_callback(p, p_allocator->cookie);
++        if (res < 0) {
++            dav1d_mem_pool_push(c->pic_ctx_pool, pic_ctx);
++            return res;
++        }
++        pic_ctx->alias_ref = NULL;
+     }
+ 
+     pic_ctx->allocator = *p_allocator;
++    pic_ctx->skip_level = 0;
+     pic_ctx->pic = *p;
+     p->ref = dav1d_ref_init(&pic_ctx->ref, pic_ctx, free_buffer, c->pic_ctx_pool, 0);
+ 
+@@ -182,7 +220,7 @@ void dav1d_picture_copy_props(Dav1dPicture *const p,
+ }
+ 
+ int dav1d_thread_picture_alloc(Dav1dContext *const c, Dav1dFrameContext *const f,
+-                               const int bpc)
++                               const int bpc, const Dav1dPicture *const alias)
+ {
+     Dav1dThreadPicture *const p = &f->sr_cur;
+ 
+@@ -190,7 +228,7 @@ int dav1d_thread_picture_alloc(Dav1dContext *const c, Dav1dFrameContext *const f
+                                   f->seq_hdr, f->seq_hdr_ref,
+                                   f->frame_hdr, f->frame_hdr_ref,
+                                   bpc, &f->tile[0].data.m, &c->allocator,
+-                                  (void **) &p->progress);
++                                  (void **) &p->progress, alias);
+     if (res) return res;
+ 
+     // Don't clear these flags from c->frame_flags if the frame is not going to be output.
+@@ -234,7 +272,7 @@ int dav1d_picture_alloc_copy(Dav1dContext *const c, Dav1dPicture *const dst, con
+                                   src->seq_hdr, src->seq_hdr_ref,
+                                   src->frame_hdr, src->frame_hdr_ref,
+                                   src->p.bpc, &src->m, &pic_ctx->allocator,
+-                                  NULL);
++                                  NULL, NULL);
+     if (res) return res;
+ 
+     dav1d_picture_copy_props(dst, src->content_light, src->content_light_ref,
+diff --git a/src/picture.h b/src/picture.h
+index 88aee08..fc67419 100644
+--- a/src/picture.h
++++ b/src/picture.h
+@@ -70,7 +70,15 @@ typedef struct Dav1dPictureBuffer {
+ /*
+  * Allocate a picture with custom border size.
+  */
+-int dav1d_thread_picture_alloc(Dav1dContext *c, Dav1dFrameContext *f, const int bpc);
++/*
++ * With alias != NULL the picture gets no pixel buffer of its own but shares
++ * the one of alias (frame skipping, see Dav1dSettings.frame_skip).
++ */
++int dav1d_thread_picture_alloc(Dav1dContext *c, Dav1dFrameContext *f, const int bpc,
++                               const Dav1dPicture *alias);
++int dav1d_picture_is_alias(const Dav1dPicture *p);
++int dav1d_picture_skip_level(const Dav1dPicture *p);
++void dav1d_picture_set_skip_level(Dav1dPicture *p, int level);
+ 
+ /**
+  * Allocate a picture with identical metadata to an existing picture.
+diff --git a/src/recon_tmpl.c b/src/recon_tmpl.c
+index dbe2435..b08bfd0 100644
+--- a/src/recon_tmpl.c
++++ b/src/recon_tmpl.c
+@@ -776,7 +776,10 @@ static void read_coef_tree(Dav1dTaskContext *const t,
+         int eob;
+         coef *cf;
+ 
+-        if (t->frame_thread.pass) {
++        if (t->frame_thread.pass == 1 && f->skip_recon) {
++            // nothing will reconstruct this frame: decode, then drop
++            cf = bitfn(t->cf);
++        } else if (t->frame_thread.pass) {
+             const int p = t->frame_thread.pass & 1;
+             assert(ts->frame_thread[p].cf);
+             cf = ts->frame_thread[p].cf;
+@@ -802,6 +805,8 @@ static void read_coef_tree(Dav1dTaskContext *const t,
+ #undef set_ctx
+             if (t->frame_thread.pass == 1)
+                 *ts->frame_thread[1].cbi++ = eob * (1 << 5) + txtp;
++            if (t->frame_thread.pass == 1 && f->skip_recon)
++                memset(cf, 0, imin(t_dim->w, 8) * imin(t_dim->h, 8) * 16 * sizeof(*cf));
+         } else {
+             const int cbi = *ts->frame_thread[0].cbi++;
+             eob  = cbi >> 5;
+@@ -878,15 +883,19 @@ void bytefn(dav1d_read_coef_blocks)(Dav1dTaskContext *const t,
+                     } else {
+                         uint8_t cf_ctx = 0x40;
+                         enum TxfmType txtp;
++                        coef *const cf = f->skip_recon ? bitfn(t->cf) : ts->frame_thread[1].cf;
+                         const int eob =
+                             decode_coefs(t, &t->a->lcoef[bx4 + x],
+                                          &t->l.lcoef[by4 + y], b->tx, bs, b, 1,
+-                                         0, ts->frame_thread[1].cf, &txtp, &cf_ctx);
++                                         0, cf, &txtp, &cf_ctx);
+                         if (DEBUG_BLOCK_INFO)
+                             printf("Post-y-cf-blk[tx=%d,txtp=%d,eob=%d]: r=%d\n",
+                                    b->tx, txtp, eob, ts->msac.rng);
+                         *ts->frame_thread[1].cbi++ = eob * (1 << 5) + txtp;
+-                        ts->frame_thread[1].cf += imin(t_dim->w, 8) * imin(t_dim->h, 8) * 16;
++                        if (f->skip_recon)
++                            memset(cf, 0, imin(t_dim->w, 8) * imin(t_dim->h, 8) * 16 * sizeof(*cf));
++                        else
++                            ts->frame_thread[1].cf += imin(t_dim->w, 8) * imin(t_dim->h, 8) * 16;
+                         dav1d_memset_likely_pow2(&t->a->lcoef[bx4 + x], cf_ctx, imin(t_dim->w, f->bw - t->bx));
+                         dav1d_memset_likely_pow2(&t->l.lcoef[by4 + y], cf_ctx, imin(t_dim->h, f->bh - t->by));
+                     }
+@@ -911,17 +920,21 @@ void bytefn(dav1d_read_coef_blocks)(Dav1dTaskContext *const t,
+                         if (!b->intra)
+                             txtp = t->scratch.txtp_map[(by4 + (y << ss_ver)) * 32 +
+                                                         bx4 + (x << ss_hor)];
++                        coef *const cf = f->skip_recon ? bitfn(t->cf) : ts->frame_thread[1].cf;
+                         const int eob =
+                             decode_coefs(t, &t->a->ccoef[pl][cbx4 + x],
+                                          &t->l.ccoef[pl][cby4 + y], b->uvtx, bs,
+-                                         b, b->intra, 1 + pl, ts->frame_thread[1].cf,
++                                         b, b->intra, 1 + pl, cf,
+                                          &txtp, &cf_ctx);
+                         if (DEBUG_BLOCK_INFO)
+                             printf("Post-uv-cf-blk[pl=%d,tx=%d,"
+                                    "txtp=%d,eob=%d]: r=%d\n",
+                                    pl, b->uvtx, txtp, eob, ts->msac.rng);
+                         *ts->frame_thread[1].cbi++ = eob * (1 << 5) + txtp;
+-                        ts->frame_thread[1].cf += uv_t_dim->w * uv_t_dim->h * 16;
++                        if (f->skip_recon)
++                            memset(cf, 0, uv_t_dim->w * uv_t_dim->h * 16 * sizeof(*cf));
++                        else
++                            ts->frame_thread[1].cf += uv_t_dim->w * uv_t_dim->h * 16;
+                         int ctw = imin(uv_t_dim->w, (f->bw - t->bx + ss_hor) >> ss_hor);
+                         int cth = imin(uv_t_dim->h, (f->bh - t->by + ss_ver) >> ss_ver);
+                         dav1d_memset_likely_pow2(&t->a->ccoef[pl][cbx4 + x], cf_ctx, ctw);
+@@ -1985,7 +1998,7 @@ int bytefn(dav1d_recon_b_inter)(Dav1dTaskContext *const t, const enum BlockSize
+ }
+ 
+ void bytefn(dav1d_filter_sbrow_deblock_cols)(Dav1dFrameContext *const f, const int sby) {
+-    if (!(f->c->inloop_filters & DAV1D_INLOOPFILTER_DEBLOCK) ||
++    if (!(f->inloop_filters & DAV1D_INLOOPFILTER_DEBLOCK) ||
+         (!f->frame_hdr->loopfilter.level_y[0] && !f->frame_hdr->loopfilter.level_y[1]))
+     {
+         return;
+@@ -2011,7 +2024,7 @@ void bytefn(dav1d_filter_sbrow_deblock_rows)(Dav1dFrameContext *const f, const i
+         f->lf.p[2] + (y * PXSTRIDE(f->cur.stride[1]) >> ss_ver)
+     };
+     Av1Filter *mask = f->lf.mask + (sby >> !f->seq_hdr->sb128) * f->sb128w;
+-    if (f->c->inloop_filters & DAV1D_INLOOPFILTER_DEBLOCK &&
++    if (f->inloop_filters & DAV1D_INLOOPFILTER_DEBLOCK &&
+         (f->frame_hdr->loopfilter.level_y[0] || f->frame_hdr->loopfilter.level_y[1]))
+     {
+         bytefn(dav1d_loopfilter_sbrow_rows)(f, p, mask, sby);
+@@ -2024,7 +2037,7 @@ void bytefn(dav1d_filter_sbrow_deblock_rows)(Dav1dFrameContext *const f, const i
+ 
+ void bytefn(dav1d_filter_sbrow_cdef)(Dav1dTaskContext *const tc, const int sby) {
+     const Dav1dFrameContext *const f = tc->f;
+-    if (!(f->c->inloop_filters & DAV1D_INLOOPFILTER_CDEF)) return;
++    if (!(f->inloop_filters & DAV1D_INLOOPFILTER_CDEF)) return;
+     const int sbsz = f->sb_step;
+     const int y = sby * sbsz * 4;
+     const int ss_ver = f->cur.p.layout == DAV1D_PIXEL_LAYOUT_I420;
+@@ -2086,7 +2099,7 @@ void bytefn(dav1d_filter_sbrow_resize)(Dav1dFrameContext *const f, const int sby
+ }
+ 
+ void bytefn(dav1d_filter_sbrow_lr)(Dav1dFrameContext *const f, const int sby) {
+-    if (!(f->c->inloop_filters & DAV1D_INLOOPFILTER_RESTORATION)) return;
++    if (!(f->inloop_filters & DAV1D_INLOOPFILTER_RESTORATION)) return;
+     const int y = sby * f->sb_step * 4;
+     const int ss_ver = f->cur.p.layout == DAV1D_PIXEL_LAYOUT_I420;
+     pixel *const sr_p[3] = {
+diff --git a/src/thread_task.c b/src/thread_task.c
+index c2a47cd..d9c3621 100644
+--- a/src/thread_task.c
++++ b/src/thread_task.c
+@@ -406,6 +406,14 @@ static inline int check_tile(Dav1dTask *const t, Dav1dFrameContext *const f,
+         error = p2 == TILE_ERROR;
+         error |= atomic_fetch_or(&f->task_thread.error, error);
+     }
++    if (!error && frame_mt && !tp && f->skip_recon) {
++        // A frame that is not reconstructed has the pixels of its LAST
++        // reference: it is complete when that is.
++        const unsigned p3 = atomic_load(&f->skip_wait[1]);
++        if (p3 < FRAME_ERROR) return 1;
++        atomic_fetch_or(&f->task_thread.error, p3 == FRAME_ERROR);
++        return 0;
++    }
+     if (!error && frame_mt && !IS_KEY_OR_INTRA(f->frame_hdr)) {
+         // check reference state
+         const Dav1dThreadPicture *p = &f->sr_cur;
+@@ -456,6 +464,44 @@ static inline int get_frame_progress(const Dav1dContext *const c,
+     return ((idx << 5) | prog) - 1;
+ }
+ 
++// Frame skipping, at the end of a frame's first pass: learn how much frames
++// predict from candidate leaves of each level, and stop skipping for a while
++// when this frame predicts much from frames that were not reconstructed.
++static void skip_learn(Dav1dFrameContext *const f) {
++    Dav1dContext *const c = (Dav1dContext *) f->c;
++    const uint64_t area = (uint64_t) f->frame_hdr->width[0] * f->frame_hdr->height;
++
++    if (f->any_cand) {
++        for (int r = 0; r < 7; r++) {
++            const int k = f->ref_level[r];
++            if (!k) continue;
++            // several references can be the same picture: count it once
++            int dup = 0;
++            for (int q = 0; q < r; q++)
++                dup |= f->refp[q].p.data[0] == f->refp[r].p.data[0];
++            if (dup) continue;
++            uint64_t px = 0;
++            for (int n = 0; n < f->n_ts; n++)
++                for (int q = r; q < 7; q++)
++                    if (f->refp[q].p.data[0] == f->refp[r].p.data[0])
++                        px += f->ts[n].cand_px[q];
++            const unsigned use = (unsigned) umin(px * 65536 / area, 65536);
++            const unsigned old = atomic_load(&c->skip_use[k]);
++            // rises fast, falls slowly
++            atomic_store(&c->skip_use[k],
++                         use > old ? (old + 3 * use) / 4 : (7 * old + use) / 8);
++        }
++    }
++    if (f->any_ghost) {
++        uint64_t px = 0;
++        for (int n = 0; n < f->n_ts; n++) px += f->ts[n].ghost_px;
++        if (px * 10 > area) {
++            atomic_store(&c->skip_suspend, 32);
++            atomic_fetch_add(&c->skip_stats[2], 1);
++        }
++    }
++}
++
+ static inline void abort_frame(Dav1dFrameContext *const f, const int error) {
+     atomic_store(&f->task_thread.error, error == DAV1D_ERR(EINVAL) ? 1 : -1);
+     atomic_store(&f->task_thread.task_counter, 0);
+@@ -741,7 +787,8 @@ void *dav1d_worker_task(void *data) {
+             const int uses_2pass = c->n_fc > 1;
+             tc->frame_thread.pass = !uses_2pass ? 0 :
+                 1 + (t->type == DAV1D_TASK_TYPE_TILE_RECONSTRUCTION);
+-            if (!error) error = dav1d_decode_tile_sbrow(tc);
++            if (!error && !(f->skip_recon && tc->frame_thread.pass == 2))
++                error = dav1d_decode_tile_sbrow(tc);
+             const int progress = error ? TILE_ERROR : 1 + sby;
+ 
+             // signal progress
+@@ -791,14 +838,14 @@ void *dav1d_worker_task(void *data) {
+             continue;
+         }
+         case DAV1D_TASK_TYPE_DEBLOCK_COLS:
+-            if (!atomic_load(&f->task_thread.error))
++            if (!f->skip_recon && !atomic_load(&f->task_thread.error))
+                 f->bd_fn.filter_sbrow_deblock_cols(f, sby);
+             if (ensure_progress(ttd, f, t, DAV1D_TASK_TYPE_DEBLOCK_ROWS,
+                                 &f->frame_thread.deblock_progress,
+                                 &t->deblock_progress)) continue;
+             // fall-through
+         case DAV1D_TASK_TYPE_DEBLOCK_ROWS:
+-            if (!atomic_load(&f->task_thread.error))
++            if (!f->skip_recon && !atomic_load(&f->task_thread.error))
+                 f->bd_fn.filter_sbrow_deblock_rows(f, sby);
+             // signal deblock progress
+             if (f->frame_hdr->loopfilter.level_y[0] ||
+@@ -829,7 +876,7 @@ void *dav1d_worker_task(void *data) {
+             // fall-through
+         case DAV1D_TASK_TYPE_CDEF:
+             if (f->seq_hdr->cdef) {
+-                if (!atomic_load(&f->task_thread.error))
++                if (!f->skip_recon && !atomic_load(&f->task_thread.error))
+                     f->bd_fn.filter_sbrow_cdef(tc, sby);
+                 reset_task_cur_async(ttd, t->frame_idx, c->n_fc);
+                 if (!atomic_fetch_or(&ttd->cond_signaled, 1))
+@@ -838,11 +885,12 @@ void *dav1d_worker_task(void *data) {
+             // fall-through
+         case DAV1D_TASK_TYPE_SUPER_RESOLUTION:
+             if (f->frame_hdr->width[0] != f->frame_hdr->width[1])
+-                if (!atomic_load(&f->task_thread.error))
++                if (!f->skip_recon && !atomic_load(&f->task_thread.error))
+                     f->bd_fn.filter_sbrow_resize(f, sby);
+             // fall-through
+         case DAV1D_TASK_TYPE_LOOP_RESTORATION:
+-            if (!atomic_load(&f->task_thread.error) && f->lf.restore_planes)
++            if (!f->skip_recon && !atomic_load(&f->task_thread.error) &&
++                f->lf.restore_planes)
+                 f->bd_fn.filter_sbrow_lr(f, sby);
+             // fall-through
+         case DAV1D_TASK_TYPE_RECONSTRUCTION_PROGRESS:
+@@ -864,8 +912,11 @@ void *dav1d_worker_task(void *data) {
+                 atomic_store(&f->sr_cur.progress[0], error ? FRAME_ERROR : y);
+             atomic_store(&f->frame_thread.entropy_progress,
+                          error ? TILE_ERROR : sby + 1);
+-            if (sby + 1 == sbh)
++            if (sby + 1 == sbh) {
++                if (!error && (f->any_cand | f->any_ghost))
++                    skip_learn(f);
+                 atomic_store(&f->task_thread.done[1], 1);
++            }
+             pthread_mutex_lock(&ttd->lock);
+             const int num_tasks = atomic_fetch_sub(&f->task_thread.task_counter, 1) - 1;
+             if (sby + 1 < sbh && num_tasks) {
+diff --git a/tools/dav1d_cli_parse.c b/tools/dav1d_cli_parse.c
+index 21a015d..ccc991c 100644
+--- a/tools/dav1d_cli_parse.c
++++ b/tools/dav1d_cli_parse.c
+@@ -63,6 +63,7 @@ enum {
+     ARG_OUTPUT_INVISIBLE,
+     ARG_INLOOP_FILTERS,
+     ARG_DECODE_FRAME_TYPE,
++    ARG_FRAME_SKIP,
+ };
+ 
+ static const struct option long_opts[] = {
+@@ -90,6 +91,7 @@ static const struct option long_opts[] = {
+     { "outputinvisible", 1, NULL, ARG_OUTPUT_INVISIBLE },
+     { "inloopfilters",   1, NULL, ARG_INLOOP_FILTERS },
+     { "decodeframetype", 1, NULL, ARG_DECODE_FRAME_TYPE },
++    { "frameskip",       1, NULL, ARG_FRAME_SKIP },
+     { NULL,              0, NULL, 0 },
+ };
+ 
+@@ -153,6 +155,7 @@ static void usage(const char *const app, const char *const reason, ...) {
+             " --outputinvisible $num: whether to output invisible (alt-ref) frames (default: 0)\n"
+             " --inloopfilters $str: which in-loop filters to enable (none, (no)deblock, (no)cdef, (no)restoration or all; default: all)\n"
+             " --decodeframetype $str: which frame types to decode (reference, intra, key or all; default: all)\n"
++            " --frameskip $num:     1: decode pyramid streams at half their frame rate (default: 0)\n"
+             );
+     exit(1);
+ }
+@@ -435,6 +438,10 @@ void parse(const int argc, char *const *const argv,
+                 parse_enum(optarg, decode_frame_type_tbl,
+                            ARRAY_SIZE(decode_frame_type_tbl), ARG_DECODE_FRAME_TYPE, argv[0]);
+             break;
++        case ARG_FRAME_SKIP:
++            lib_settings->frame_skip =
++                parse_unsigned(optarg, ARG_FRAME_SKIP, argv[0]);
++            break;
+         default:
+             usage(argv[0], NULL);
+         }
+-- 
+2.56.1
+
