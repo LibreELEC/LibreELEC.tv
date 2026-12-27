@@ -1,0 +1,42 @@
+From bef04b0232741b02fcb182c9dd74a9bc6c6c65e8 Mon Sep 17 00:00:00 2001
+From: Rudi Heitbaum <rudi@heitbaum.com>
+Date: Sun, 27 Dec 2026 12:00:00 +0000
+Subject: [PATCH] gold: drop the AArch64 build attributes section
+
+GCC 16 emits AArch64 build attributes, a .ARM.attributes section of type
+SHT_AARCH64_ATTRIBUTES, into every object when the assembler supports
+them.  gold has no handler for the section on AArch64 and concatenates
+the input sections, repeating the format-version byte at the start of
+each one.  The output section cannot be parsed:
+
+  strip: busybox_unstripped: error: bad subsection length (9025 > max=540)
+  strip: busybox_unstripped: error: could not parse subsection at offset 24
+
+Drop the section through do_should_include_section(), as the MIPS target
+does for its own sections.  Nothing is lost that gold supported: gold
+does not handle the AArch64 GNU properties these attributes describe.
+---
+ gold/aarch64.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/gold/aarch64.cc b/gold/aarch64.cc
+index 9ef5df79e320..e54f55afb013 100644
+--- a/gold/aarch64.cc
++++ b/gold/aarch64.cc
+@@ -3055,6 +3055,13 @@ class Target_aarch64 : public Sized_target<size, big_endian>
+   do_can_check_for_function_pointers() const
+   { return true; }
+ 
++  // Return whether to include the section in the link.  The AArch64 build
++  // attributes section is not merged, so concatenating the input sections
++  // would produce an unparseable output section.  Drop it instead.
++  bool
++  do_should_include_section(elfcpp::Elf_Word sh_type) const
++  { return sh_type != elfcpp::SHT_AARCH64_ATTRIBUTES; }
++
+   // Return the number of entries in the PLT.
+   unsigned int
+   plt_entry_count() const;
+-- 
+2.53.0
+
