@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Baierl <ichgeh@imkreisrum.de>
+Date: Sun, 27 Dec 2026 14:22:10 +0100
+Subject: [PATCH] arm64: dts: allwinner: h6: tanix: Use the mainline AC200 EPHY
+ driver
+
+The AC200 driver in Linux 7.4 neither creates the EPHY control device
+nor provides an interrupt controller. The PHY waits for both, so the
+Ethernet controller never finishes probing.
+
+Describe the PHY as an ACx00 PHY package instead.
+---
+ .../boot/dts/allwinner/sun50i-h6-tanix.dtsi   | 33 ++++++++-----------
+ arch/arm64/boot/dts/allwinner/sun50i-h6.dtsi  | 11 +------
+ 2 files changed, 15 insertions(+), 29 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h6-tanix.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h6-tanix.dtsi
+index a048197..c6a296c 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h6-tanix.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h6-tanix.dtsi
+@@ -8,7 +8,6 @@
+ #include "sun50i-h6-gpu-opp.dtsi"
+ 
+ #include <dt-bindings/gpio/gpio.h>
+-#include <dt-bindings/mfd/x-powers,ac200.h>
+ 
+ / {
+ 	aliases {
+@@ -89,20 +88,10 @@
+ 
+ &ac200 {
+ 	ac-ldoin-supply = <&reg_vcc3v3>;
+-	ephy-vcc-supply = <&reg_vcc3v3>;
+ 	rtc-vcc-supply = <&reg_vcc3v3>;
+ 	tv-vcc-supply = <&reg_vcc3v3>;
+ };
+ 
+-&ac200_ephy_ctl {
+-	phy-mode = "rmii";
+-	x-powers,phy-address = <1>;
+-	x-powers,duplex-led;
+-	x-powers,link-led;
+-	x-powers,speed-led;
+-	status = "okay";
+-};
+-
+ &ac200_pwm_clk {
+ 	status = "okay";
+ };
+@@ -163,15 +152,21 @@
+ };
+ 
+ &mdio {
+-	ext_rmii_phy: ethernet-phy@1 {
+-		compatible = "ethernet-phy-id0044.1400",
+-			     "ethernet-phy-ieee802.3-c22";
++	ethernet-phy-package@1 {
++		compatible = "x-powers,ac200-ephy-package";
+ 		reg = <1>;
+-		interrupts-extended = <&ac200 AC200_IRQ_EPHY>;
+-		wakeup-source;
+-		resets = <&ac200_ephy_ctl>;
+-		reset-names = "phy";
+-		clocks = <&ac200_ephy_ctl>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++		vcc-supply = <&reg_vcc3v3>;
++		nvmem-cells = <&ephy_calib>;
++		nvmem-cell-names = "configuration";
++		x-powers,ac200 = <&ac200>;
++		x-powers,xmii-rx-clock-inverted;
++
++		ext_rmii_phy: ethernet-phy@1 {
++			compatible = "ethernet-phy-id0044.1400";
++			reg = <1>;
++		};
+ 	};
+ };
+ 
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h6.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h6.dtsi
+index 685fc5f..6671894 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h6.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h6.dtsi
+@@ -426,7 +426,7 @@
+ 			};
+ 
+ 			ephy_calib: ethernet-phy-calibration@2c {
+-				reg = <0x2c 0x2>;
++				reg = <0x2c 0x1>;
+ 			};
+ 
+ 			ac200_bg: bandgap@30 {
+@@ -792,15 +792,6 @@
+ 				nvmem-cells = <&ac200_bg>;
+ 				nvmem-cell-names = "bandgap";
+ 
+-				ac200_ephy_ctl: ethernet-phy-control {
+-					compatible = "x-powers,ac200-ephy-ctl";
+-					nvmem-cells = <&ephy_calib>;
+-					nvmem-cell-names = "calibration";
+-					#clock-cells = <0>;
+-					#reset-cells = <0>;
+-					status = "disabled";
+-				};
+-
+ 				ac200_codec: codec {
+ 					#sound-dai-cells = <0>;
+ 					compatible = "x-powers,ac200-codec";
+-- 
+2.43.0
+
