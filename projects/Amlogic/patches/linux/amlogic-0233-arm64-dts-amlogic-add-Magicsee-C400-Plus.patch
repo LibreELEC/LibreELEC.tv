@@ -1,0 +1,91 @@
+From e3ceee515b7034934617b0fa9529af8ae96373d1 Mon Sep 17 00:00:00 2001
+From: Josema <jomadeto@gmail.com>
+Date: Mon, 28 Dec 2026 18:35:31 +0100
+Subject: [PATCH] linux: add DTS for Magicsee C400 Plus (Amlogic GXM)
+
+Add device-tree source for the Magicsee C400 Plus, an Amlogic S912
+(GXM) based TV box.
+
+- Ethernet uses the internal PHY in RMII mode.
+- SDIO WiFi (QCA9377) is limited to 50 MHz; the 100 MHz default in
+  the q20x base causes the WiFi to fail on this board.
+- The SD card detect GPIO is unreliable (electrical noise on the CD
+  signal), so broken-cd is used to poll for card presence instead
+  of relying on hotplug detection.
+- Bluetooth (QCA9377) is attached to UART_A with RTS/CTS.
+
+The front-panel display will be submitted separately once the driver
+is merged.
+
+Signed-off-by: Josema <jomadeto@gmail.com>
+---
+ arch/arm64/boot/dts/amlogic/Makefile          |  1 +
+ .../amlogic/meson-gxm-magicsee-c400-plus.dts  | 44 +++++++++++++++++++
+ 2 files changed, 45 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
+
+diff --git a/arch/arm64/boot/dts/amlogic/Makefile b/arch/arm64/boot/dts/amlogic/Makefile
+index 6a09b374f..e23db57a5 100644
+--- a/arch/arm64/boot/dts/amlogic/Makefile
++++ b/arch/arm64/boot/dts/amlogic/Makefile
+@@ -80,6 +80,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905x-vero4k.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxlx-s905l-p271.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxm-gt1-ultimate.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxm-khadas-vim2.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxm-magicsee-c400-plus.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxm-mecool-kiii-pro.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxm-minix-neo-u9h.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxm-nexbox-a1.dtb
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts b/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
+new file mode 100644
+index 000000000..833ff56aa
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/dts-v1/;
++
++#include "meson-gxm.dtsi"
++#include "meson-gx-p23x-q20x.dtsi"
++#include <dt-bindings/gpio/gpio.h>
++
++/ {
++	compatible = "magicsee,c400-plus", "amlogic,s912", "amlogic,meson-gxm";
++	model = "Magicsee C400 Plus";
++};
++
++&ethmac {
++	phy-mode = "rmii";
++	phy-handle = <&internal_phy>;
++};
++
++&sd_emmc_a {
++	max-frequency = <50000000>;
++};
++
++&sd_emmc_b {
++	/delete-property/ cd-gpios;
++	/*
++	 * The card-detect GPIO is unreliable on this board (electrical noise
++	 * on the CD signal causes the card to be missed at boot), so poll for
++	 * card presence instead of relying on hotplug detection.
++	 */
++	broken-cd;
++};
++
++&uart_A {
++	status = "okay";
++	pinctrl-0 = <&uart_a_pins>, <&uart_a_cts_rts_pins>;
++	pinctrl-names = "default";
++	uart-has-rtscts;
++
++	bluetooth {
++		compatible = "qcom,qca9377-bt";
++		enable-gpios = <&gpio GPIOX_17 GPIO_ACTIVE_HIGH>;
++		max-speed = <2000000>;
++		clocks = <&wifi32k>;
++	};
++};
+-- 
+2.98.0
+
