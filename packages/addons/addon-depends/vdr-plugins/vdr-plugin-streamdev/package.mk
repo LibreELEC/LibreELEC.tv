@@ -3,8 +3,8 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vdr-plugin-streamdev"
-PKG_VERSION="f1e0353267fa519a13a148b895b8612194b0b020"
-PKG_SHA256="6bdbd70a2fc038568eb37edbe10c391c782c637ae3e73c09bdb7d3a39c3dde0c"
+PKG_VERSION="0.6.6"
+PKG_SHA256="6e26a4c717e412c47d84bd68b27aff64ce66f2067bfb5ec3c827f47b19d6f772"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="http://projects.vdr-developer.org/projects/plg-streamdev"
 PKG_URL="https://github.com/vdr-projects/vdr-plugin-streamdev/archive/${PKG_VERSION}.tar.gz"
