@@ -1,0 +1,40 @@
+From 7592433b6f0f63141fc2fa35c5ba0da791f703df Mon Sep 17 00:00:00 2001
+From: Rui Ueyama <ruiu@bluewhale.systems>
+Date: Sun, 27 Dec 2026 17:59:04 +0900
+Subject: [PATCH] Select std::alloc::System explicitly for system-allocator
+
+When users pass -l mimalloc to cargo rustc, rustc puts -lmimalloc
+before libstd on the linker command line. If the first references
+to malloc and free come from libstd, GNU ld has already dropped
+-lmimalloc under --as-needed.
+
+Selecting System explicitly makes the main crate reference malloc
+and free, so users can link against the system's shared mimalloc
+with stable Rust.
+
+See https://github.com/rui314/mold/pull/1824
+---
+ cli/main.rs | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/cli/main.rs b/cli/main.rs
+index 51295c0e5cd1..8ea353b9ef90 100644
+--- a/cli/main.rs
++++ b/cli/main.rs
+@@ -19,6 +19,13 @@ use std::path::Path;
+ #[global_allocator]
+ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+ 
++// Select System explicitly so this crate references malloc and free.
++// Otherwise the references come from libstd, too late for --as-needed
++// to keep a shared allocator passed to cargo rustc with -l mimalloc.
++#[cfg(feature = "system-allocator")]
++#[global_allocator]
++static GLOBAL: std::alloc::System = std::alloc::System;
++
+ type LinkFn = fn(Cmdline) -> Option<&'static str>;
+ type MachoLinkFn = fn(mold_macho::driver::ParsedArgs);
+ 
+-- 
+2.55.0.windows.5
+
