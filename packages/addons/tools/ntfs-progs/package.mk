@@ -2,22 +2,24 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="ntfs-progs"
-PKG_REV="0"
-PKG_LICENSE="GPL-2.0-or-later"
-PKG_DEPENDS_TARGET="toolchain fuse ntfs-3g_ntfsprogs"
+PKG_VERSION="1.0"
+PKG_REV="1"
+PKG_ARCH="any"
+PKG_LICENSE="GPL-2.0-only"
+PKG_SITE=""
+PKG_URL=""
+PKG_DEPENDS_TARGET="toolchain"
 PKG_SECTION="tools"
-PKG_SHORTDESC="ntfs-3g tools for the NTFS filesystem"
-PKG_LONGDESC="ntfs-3g tools for the NTFS filesystem: mkntfs, ntfs-3g.probe, ntfsfix, ntfslabel and ntfsresize"
+PKG_SHORTDESC="Add-on removed"
+PKG_LONGDESC="Add-on removed"
 PKG_TOOLCHAIN="manual"
+
+PKG_ADDON_BROKEN="NTFS tools are now included in LibreELEC."
 
 PKG_IS_ADDON="yes"
 PKG_ADDON_NAME="NTFS-PROGS"
-PKG_ADDON_TYPE="xbmc.python.script"
+PKG_ADDON_TYPE="xbmc.broken"
 
 addon() {
-  PKG_NTFS_INSTALL=$(get_install_dir ntfs-3g_ntfsprogs)
-  mkdir -p ${ADDON_BUILD}/${PKG_ADDON_ID}/bin/
-    cp -P ${PKG_NTFS_INSTALL}/usr/bin/{ntfs-3g.probe,ntfsfix} ${ADDON_BUILD}/${PKG_ADDON_ID}/bin
-    cp -P ${PKG_NTFS_INSTALL}/usr/sbin/{mkntfs,ntfslabel,ntfsresize} \
-      ${ADDON_BUILD}/${PKG_ADDON_ID}/bin
+  :
 }
