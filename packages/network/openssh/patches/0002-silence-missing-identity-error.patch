@@ -4,10 +4,10 @@ Date: Sun, 24 Mar 2013 15:06:00 +0200
 Subject: [PATCH] silence missing identity error
 
 diff --git a/sshconnect2.c b/sshconnect2.c
-index 265ebfc..beec912 100644
+index e6cd36c..8603f10 100644
 --- a/sshconnect2.c
 +++ b/sshconnect2.c
-@@ -1539,9 +1539,7 @@ load_identity_file(Identity *id)
+@@ -1550,9 +1550,7 @@ load_identity_file(Identity *id)
  	struct stat st;
  
  	if (stat(id->filename, &st) == -1) {

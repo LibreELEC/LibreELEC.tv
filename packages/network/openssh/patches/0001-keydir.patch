@@ -4,10 +4,10 @@ Date: Sun, 03 Aug 2014 15:23:00 +0200
 Subject: [PATCH] keydir
 
 diff --git a/configure.ac b/configure.ac
-index bb4d065..3afc197 100644
+index fb5c010..6249aea 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -5455,6 +5455,19 @@ AC_ARG_WITH([superuser-path],
+@@ -5544,6 +5544,19 @@ AC_ARG_WITH([superuser-path],
  )
  
  
@@ -27,7 +27,7 @@ index bb4d065..3afc197 100644
  AC_MSG_CHECKING([if we need to convert IPv4 in IPv6-mapped addresses])
  IPV4_IN6_HACK_MSG="no"
  AC_ARG_WITH(4in6,
-@@ -5846,6 +5859,7 @@ G=`eval echo ${piddir}` ; G=`eval echo ${G}`
+@@ -5939,6 +5952,7 @@ G=`eval echo ${piddir}` ; G=`eval echo ${G}`
  H=`eval echo ${PRIVSEP_PATH}` ; H=`eval echo ${H}`
  I=`eval echo ${user_path}` ; I=`eval echo ${I}`
  J=`eval echo ${superuser_path}` ; J=`eval echo ${J}`
@@ -35,7 +35,7 @@ index bb4d065..3afc197 100644
  
  echo ""
  echo "OpenSSH has been configured with the following options:"
-@@ -5869,6 +5883,9 @@ fi
+@@ -5962,6 +5976,9 @@ fi
  if test ! -z "$superuser_path" ; then
  echo "          sshd superuser user PATH: $J"
  fi
@@ -46,10 +46,10 @@ index bb4d065..3afc197 100644
  echo "                       PAM support: $PAM_MSG"
  echo "                   OSF SIA support: $SIA_MSG"
 diff --git a/Makefile.in b/Makefile.in
-index ffc13e0..07dcc88 100644
+index 81593f2..25a66b1 100644
 --- a/Makefile.in
 +++ b/Makefile.in
-@@ -34,8 +34,10 @@ TEST_SHELL=@TEST_SHELL@
+@@ -34,8 +34,10 @@ TEST_SHELL=@POSIX_SHELL@
  BUILDDIR=@abs_top_builddir@
  SK_STANDALONE=@SK_STANDALONE@
  COMPATINCLUDES="$(BUILDDIR)/@COMPATINCLUDES@"
@@ -60,7 +60,7 @@ index ffc13e0..07dcc88 100644
  	-D_PATH_SSH_PROGRAM=\"$(SSH_PROGRAM)\" \
  	-D_PATH_SSH_ASKPASS_DEFAULT=\"$(ASKPASS_PROGRAM)\" \
  	-D_PATH_SFTP_SERVER=\"$(SFTP_SERVER)\" \
-@@ -186,10 +188,10 @@ PATHSUBS	= \
+@@ -191,12 +193,12 @@ PATHSUBS	= \
  	-e 's|/etc/ssh/sshd_config|$(sysconfdir)/sshd_config|g' \
  	-e 's|/usr/libexec|$(libexecdir)|g' \
  	-e 's|/etc/shosts.equiv|$(sysconfdir)/shosts.equiv|g' \
@@ -68,15 +68,19 @@ index ffc13e0..07dcc88 100644
 -	-e 's|/etc/ssh/ssh_host_ecdsa_key|$(sysconfdir)/ssh_host_ecdsa_key|g' \
 -	-e 's|/etc/ssh/ssh_host_rsa_key|$(sysconfdir)/ssh_host_rsa_key|g' \
 -	-e 's|/etc/ssh/ssh_host_ed25519_key|$(sysconfdir)/ssh_host_ed25519_key|g' \
+-	-e 's|/etc/ssh/ssh_host_mldsa44_ed25519_key|$(sysconfdir)/ssh_host_mldsa44_ed25519_key|g' \
+-	-e 's|/etc/ssh/ssh_host_mldsa87_p384_key|$(sysconfdir)/ssh_host_mldsa87_p384_key|g' \
 +	-e 's|/etc/ssh/ssh_host_key|$(KEYDIR)/ssh_host_key|g' \
 +	-e 's|/etc/ssh/ssh_host_ecdsa_key|$(KEYDIR)/ssh_host_ecdsa_key|g' \
 +	-e 's|/etc/ssh/ssh_host_rsa_key|$(KEYDIR)/ssh_host_rsa_key|g' \
 +	-e 's|/etc/ssh/ssh_host_ed25519_key|$(KEYDIR)/ssh_host_ed25519_key|g' \
++	-e 's|/etc/ssh/ssh_host_mldsa44_ed25519_key|$(KEYDIR)/ssh_host_mldsa44_ed25519_key|g' \
++	-e 's|/etc/ssh/ssh_host_mldsa87_p384_key|$(KEYDIR)/ssh_host_mldsa87_p384_key|g' \
  	-e 's|/var/run/sshd.pid|$(piddir)/sshd.pid|g' \
  	-e 's|/etc/moduli|$(sysconfdir)/moduli|g' \
  	-e 's|/etc/ssh/moduli|$(sysconfdir)/moduli|g' \
 diff --git a/pathnames.h b/pathnames.h
-index 8713153..d09e748 100644
+index 1dea98a..a06081b 100644
 --- a/pathnames.h
 +++ b/pathnames.h
 @@ -18,6 +18,10 @@
@@ -102,7 +106,7 @@ index 8713153..d09e748 100644
  
  /*
   * Of these, ssh_host_key must be readable only by root, whereas ssh_config
-@@ -36,11 +40,11 @@
+@@ -36,12 +40,12 @@
   */
  #define _PATH_SERVER_CONFIG_FILE	SSHDIR "/sshd_config"
  #define _PATH_HOST_CONFIG_FILE		SSHDIR "/ssh_config"
@@ -110,11 +114,13 @@ index 8713153..d09e748 100644
 -#define _PATH_HOST_RSA_KEY_FILE		SSHDIR "/ssh_host_rsa_key"
 -#define _PATH_HOST_ED25519_KEY_FILE	SSHDIR "/ssh_host_ed25519_key"
 -#define _PATH_HOST_MLDSA44_ED25519_KEY_FILE SSHDIR "/ssh_host_mldsa44_ed25519_key"
+-#define _PATH_HOST_MLDSA87_P384_KEY_FILE SSHDIR "/ssh_host_mldsa87_p384_key"
 -#define _PATH_DH_MODULI			SSHDIR "/moduli"
 +#define _PATH_HOST_ECDSA_KEY_FILE	KEYDIR "/ssh_host_ecdsa_key"
 +#define _PATH_HOST_RSA_KEY_FILE		KEYDIR "/ssh_host_rsa_key"
 +#define _PATH_HOST_ED25519_KEY_FILE	KEYDIR "/ssh_host_ed25519_key"
 +#define _PATH_HOST_MLDSA44_ED25519_KEY_FILE KEYDIR "/ssh_host_mldsa44_ed25519_key"
++#define _PATH_HOST_MLDSA87_P384_KEY_FILE KEYDIR "/ssh_host_mldsa87_p384_key"
 +#define _PATH_DH_MODULI			KEYDIR "/moduli"
  
  #ifndef _PATH_SSH_PROGRAM

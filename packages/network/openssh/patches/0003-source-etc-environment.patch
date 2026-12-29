@@ -8,10 +8,10 @@ Subject: [PATCH] openssh: source /etc/environment
  1 file changed, 2 deletions(-)
 
 diff --git a/session.c b/session.c
-index 9125cbb..390a822 100644
+index e32c35c..0818867 100644
 --- a/session.c
 +++ b/session.c
-@@ -1041,7 +1041,6 @@ do_setup_env(struct ssh *ssh, Session *s, const char *shell)
+@@ -1037,7 +1037,6 @@ do_setup_env(struct ssh *ssh, Session *s, const char *shell)
  			child_set_env(&env, &envsize, "KRB5CCNAME", cp);
  	}
  
@@ -19,7 +19,7 @@ index 9125cbb..390a822 100644
  	{
  		char *cp;
  
-@@ -1050,7 +1049,6 @@ do_setup_env(struct ssh *ssh, Session *s, const char *shell)
+@@ -1046,7 +1045,6 @@ do_setup_env(struct ssh *ssh, Session *s, const char *shell)
  		read_environment_file(&env, &envsize, "/etc/environment",
  		    options.permit_user_env_allowlist);
  	}
