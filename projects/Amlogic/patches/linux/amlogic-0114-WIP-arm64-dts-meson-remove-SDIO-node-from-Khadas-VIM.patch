@@ -1,7 +1,7 @@
-From 14fa419786cb78a501cf808f10ffe757692072d9 Mon Sep 17 00:00:00 2001
+From 4786a98641718176898d258e48607e9f5bb75a02 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Tue, 18 Jan 2022 15:18:32 +0000
-Subject: [PATCH 114/246] WIP: arm64: dts: meson: remove SDIO node from Khadas
+Subject: [PATCH 114/252] WIP: arm64: dts: meson: remove SDIO node from Khadas
  VIM1
 
 Now that SDIO 100MHz max-frequency is inherited from the p212 dtsi we

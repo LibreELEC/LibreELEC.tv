@@ -1,7 +1,7 @@
-From c14512d222d128c86e170b0a1dc9bd9cd1be2301 Mon Sep 17 00:00:00 2001
+From d58b45087a59b54b7a1b3c376c7d8aa5eba90d34 Mon Sep 17 00:00:00 2001
 From: Da Xue <da@libre.computer>
 Date: Sun, 22 Jun 2025 17:46:21 -0400
-Subject: [PATCH 112/246] WIP: mmc: meson-gx-mmc: add delay during poweroff
+Subject: [PATCH 112/252] WIP: mmc: meson-gx-mmc: add delay during poweroff
 
 ---
  drivers/mmc/host/meson-gx-mmc.c | 1 +

@@ -1,7 +1,7 @@
 From ddda0900f3e7528a176065b175df85e89aab2e3b Mon Sep 17 00:00:00 2001
 From: Carlo Caione <ccaione@baylibre.com>
 Date: Thu, 22 Oct 2026 17:57:26 +0200
-Subject: [PATCH 026/246] FROMGIT(7.5): MAINTAINERS: cover all the headers in
+Subject: [PATCH 026/252] FROMGIT(7.5): MAINTAINERS: cover all the headers in
  ARM/Amlogic Meson SoC CLOCK FRAMEWORK
 
 The ARM/Amlogic Meson SoC CLOCK FRAMEWORK section was written when the

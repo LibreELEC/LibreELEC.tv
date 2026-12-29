@@ -1,7 +1,7 @@
-From a9c05a460b431c84c7de2eaab581a8259b93ffef Mon Sep 17 00:00:00 2001
+From d7d9c8463b53af05a1ccfd5fd74b5fa191186696 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 19 Jan 2022 06:45:06 +0000
-Subject: [PATCH 115/246] WIP: arm64: dts: meson: add UHS SDIO capabilities to
+Subject: [PATCH 115/252] WIP: arm64: dts: meson: add UHS SDIO capabilities to
  p212/p23x/q20x
 
 Add UHS capabilities to the SDIO node to enable 100MHz speeds.

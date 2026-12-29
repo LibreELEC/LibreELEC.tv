@@ -1,0 +1,165 @@
+From 4946adb29075eb625e4e65ab351f5c5824d7b8fc Mon Sep 17 00:00:00 2001
+From: Alex Novak <alx.linux.dev@gmail.com>
+Date: Sat, 26 Dec 2026 22:45:56 +0100
+Subject: [PATCH 103/252] FROMLIST(v7): wifi: rtw88: sdio: implement
+ flush_queues HCI callback
+
+Implement .flush_queues in rtw_sdio_ops so mac80211 flush requests
+properly drop or drain queued SDIO TX frames instead of returning early.
+
+Extract the drop path into rtw_sdio_drop_tx_queues(), which cancels
+tx_handler_data->work, frees SKBs on the selected TX queues, wakes any
+stopped mac80211 AC queues, and reschedules the TX worker if non-dropped
+queues still have pending frames.
+
+When draining, always call flush_delayed_work() before checking whether
+the selected queues are empty so frames already dequeued by an active
+worker cannot race with completion. If the 100 ms retry deadline expires
+(e.g. when an active worker pass such as the 8723bs OQT poll runs long),
+warn, cancel the worker, and drop the remaining frames via
+rtw_sdio_drop_tx_queues() so nothing is transmitted across a channel or
+key change.
+
+Signed-off-by: Alex Novak <alx.linux.dev@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw88/sdio.c | 121 ++++++++++++++++++++++
+ 1 file changed, 121 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/sdio.c b/drivers/net/wireless/realtek/rtw88/sdio.c
+index 3742afcebaa5..a42836924eda 100644
+--- a/drivers/net/wireless/realtek/rtw88/sdio.c
++++ b/drivers/net/wireless/realtek/rtw88/sdio.c
+@@ -1712,9 +1712,130 @@ static void rtw_sdio_declaim(struct rtw_dev *rtwdev,
+ 	sdio_release_host(sdio_func);
+ }
+ 
++static void rtw_sdio_drop_tx_queues(struct rtw_dev *rtwdev, u32 queues,
++				    u32 sdio_queues)
++{
++	struct rtw_sdio *rtwsdio = (struct rtw_sdio *)rtwdev->priv;
++	struct sk_buff *skb;
++	bool pending = false;
++	bool running;
++	int q, i;
++
++	cancel_delayed_work_sync(&rtwsdio->tx_handler_data->work);
++
++	for (q = 0; q < RTK_MAX_TX_QUEUE_NUM; q++) {
++		if (!(sdio_queues & BIT(q)))
++			continue;
++		while ((skb = skb_dequeue(&rtwsdio->tx_queue[q])))
++			ieee80211_free_txskb(rtwdev->hw, skb);
++	}
++
++	for (i = 0; i < IEEE80211_NUM_ACS; i++) {
++		if (!(queues & BIT(i)))
++			continue;
++		q = rtw_tx_ac_to_hwq(i);
++		scoped_guard(spinlock_irqsave, &rtwsdio->tx_queue[q].lock) {
++			if (rtwsdio->tx_queue_stopped[q]) {
++				rtwsdio->tx_queue_stopped[q] = false;
++				ieee80211_wake_queue(rtwdev->hw, i);
++			}
++		}
++	}
++
++	for (q = 0; q < RTK_MAX_TX_QUEUE_NUM; q++) {
++		if (!(sdio_queues & BIT(q)) &&
++		    !skb_queue_empty(&rtwsdio->tx_queue[q])) {
++			pending = true;
++			break;
++		}
++	}
++
++	scoped_guard(mutex, &rtwsdio->irq_lock) {
++		running = rtwsdio->running;
++	}
++
++	if (pending && running)
++		queue_delayed_work(rtwsdio->txwq,
++				   &rtwsdio->tx_handler_data->work, 0);
++}
++
++static void rtw_sdio_flush_queues(struct rtw_dev *rtwdev, u32 queues, bool drop)
++{
++	struct rtw_sdio *rtwsdio = (struct rtw_sdio *)rtwdev->priv;
++	unsigned long deadline;
++	u32 sdio_queues = 0;
++	bool running;
++	int q, i;
++
++	if (queues == BIT(rtwdev->hw->queues) - 1) {
++		for (i = 0; i < RTK_MAX_TX_QUEUE_NUM; i++) {
++			if (i == RTW_TX_QUEUE_BCN || i == RTW_TX_QUEUE_H2C ||
++			    i == RTW_TX_QUEUE_HI0)
++				continue;
++			sdio_queues |= BIT(i);
++		}
++	} else {
++		for (i = 0; i < IEEE80211_NUM_ACS; i++) {
++			if (queues & BIT(i))
++				sdio_queues |= BIT(rtw_tx_ac_to_hwq(i));
++		}
++	}
++
++	if (drop) {
++		rtw_sdio_drop_tx_queues(rtwdev, queues, sdio_queues);
++		return;
++	}
++
++	deadline = jiffies + msecs_to_jiffies(100);
++	while (true) {
++		bool pending = false;
++
++		scoped_guard(mutex, &rtwsdio->irq_lock) {
++			running = rtwsdio->running;
++		}
++		if (!running)
++			return;
++
++		for (q = 0; q < RTK_MAX_TX_QUEUE_NUM; q++) {
++			if ((sdio_queues & BIT(q)) &&
++			    !skb_queue_empty(&rtwsdio->tx_queue[q])) {
++				pending = true;
++				break;
++			}
++		}
++
++		if (pending &&
++		    !delayed_work_pending(&rtwsdio->tx_handler_data->work))
++			queue_delayed_work(rtwsdio->txwq,
++					   &rtwsdio->tx_handler_data->work, 0);
++		flush_delayed_work(&rtwsdio->tx_handler_data->work);
++
++		pending = false;
++		for (q = 0; q < RTK_MAX_TX_QUEUE_NUM; q++) {
++			if ((sdio_queues & BIT(q)) &&
++			    !skb_queue_empty(&rtwsdio->tx_queue[q])) {
++				pending = true;
++				break;
++			}
++		}
++		if (!pending)
++			return;
++
++		if (time_after_eq(jiffies, deadline)) {
++			rtw_warn(rtwdev,
++				 "failed to flush sdio tx queues, dropping remaining frames\n");
++			rtw_sdio_drop_tx_queues(rtwdev, queues, sdio_queues);
++			return;
++		}
++
++		usleep_range(1000, 2000);
++	}
++}
++
+ static const struct rtw_hci_ops rtw_sdio_ops = {
+ 	.tx_write = rtw_sdio_tx_write,
+ 	.tx_kick_off = rtw_sdio_tx_kick_off,
++	.flush_queues = rtw_sdio_flush_queues,
+ 	.setup = rtw_sdio_setup,
+ 	.start = rtw_sdio_start,
+ 	.stop = rtw_sdio_stop,
+-- 
+2.43.0
+
