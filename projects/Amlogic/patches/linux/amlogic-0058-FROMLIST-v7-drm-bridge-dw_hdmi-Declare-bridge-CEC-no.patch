@@ -1,7 +1,7 @@
-From 811a5a64693f987f20d0657fb0141cd5d83cbd92 Mon Sep 17 00:00:00 2001
+From 675994be9e54c6ef7c8dbaa3accd47dd2d9fee70 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:53 +0000
-Subject: [PATCH 058/232] FROMLIST(v7): drm: bridge: dw_hdmi: Declare bridge
+Subject: [PATCH 058/246] FROMLIST(v7): drm: bridge: dw_hdmi: Declare bridge
  CEC notifier support
 
 EDID and CEC phys addr is now being updated in bridge detect() func,

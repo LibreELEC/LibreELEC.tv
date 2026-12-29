@@ -1,7 +1,7 @@
-From babc364aa168911283a0e1e03b65d54fbab86678 Mon Sep 17 00:00:00 2001
+From 3d864d3e3a77fa678959d07c67ffae5dfb486718 Mon Sep 17 00:00:00 2001
 From: Hungyu Lin <dennylin0707@gmail.com>
 Date: Fri, 9 Oct 2026 01:49:41 +0000
-Subject: [PATCH 034/232] FROMGIT(7.5): wifi: rtw88: sdio: copy RX status after
+Subject: [PATCH 034/246] FROMGIT(7.5): wifi: rtw88: sdio: copy RX status after
  updating the frequency
 
 rtw_sdio_rx_skb() copies rx_status to the skb before calling

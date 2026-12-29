@@ -1,7 +1,7 @@
-From 23cc3d87532f3428f719e12046385dbea9750837 Mon Sep 17 00:00:00 2001
+From 8b5193a51dbfce94cf27c50c19d638c7f826e4c2 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:45 +0000
-Subject: [PATCH 050/232] FROMLIST(v7): drm: bridge: dw_hdmi: Unregister CEC
+Subject: [PATCH 050/246] FROMLIST(v7): drm: bridge: dw_hdmi: Unregister CEC
  notifier during connector cleanup
 
 The CEC notifier is being unregistered when the bridge detach,

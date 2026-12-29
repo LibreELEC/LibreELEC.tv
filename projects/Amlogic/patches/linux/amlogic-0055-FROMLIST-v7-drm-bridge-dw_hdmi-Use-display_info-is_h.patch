@@ -1,7 +1,7 @@
-From d499b7d85117edff4f5c712778a6c97faaba8c91 Mon Sep 17 00:00:00 2001
+From 9361dc569351183a6f96bdc7158ef86edb408e3f Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:50 +0000
-Subject: [PATCH 055/232] FROMLIST(v7): drm: bridge: dw_hdmi: Use display_info
+Subject: [PATCH 055/246] FROMLIST(v7): drm: bridge: dw_hdmi: Use display_info
  is_hdmi and has_audio
 
 drm_edid_connector_update() is being called from bridge connector funcs

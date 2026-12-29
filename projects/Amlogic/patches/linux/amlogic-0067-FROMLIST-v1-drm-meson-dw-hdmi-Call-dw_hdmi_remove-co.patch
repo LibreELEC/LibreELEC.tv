@@ -1,7 +1,7 @@
-From d35e1d7a2d3d05eeaa8db899bffef9f984ef8d11 Mon Sep 17 00:00:00 2001
+From 0ec9155eed837b8c251f95fcc537482a1c062758 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:31 +0000
-Subject: [PATCH 067/232] FROMLIST(v1): drm/meson: dw-hdmi: Call
+Subject: [PATCH 067/246] FROMLIST(v1): drm/meson: dw-hdmi: Call
  dw_hdmi_remove() consistently
 
 dw-hdmi export two similar pair of functions to probe()/remove() and

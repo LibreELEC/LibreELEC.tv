@@ -1,7 +1,7 @@
-From f8407a20682979523c422829b3747da8c64dc11d Mon Sep 17 00:00:00 2001
+From 6baa35ba4d67d419f6c291ae33a6e06f8532d148 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:03 -0500
-Subject: [PATCH 080/232] FROMLIST(v6): dt-bindings: auxdisplay: add Titan
+Subject: [PATCH 080/246] FROMLIST(v6): dt-bindings: auxdisplay: add Titan
  Micro Electronics TM16xx
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -489,10 +489,10 @@ index 000000000000..a852d8b8882c
 +      };
 +    };
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 0ce69a998aba..315e0b8609f2 100644
+index 05b9c50ee700..8ad648daa31d 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -28276,6 +28276,11 @@ W:	http://sourceforge.net/projects/tlan/
+@@ -28319,6 +28319,11 @@ W:	http://sourceforge.net/projects/tlan/
  F:	Documentation/networking/device_drivers/ethernet/ti/tlan.rst
  F:	drivers/net/ethernet/ti/tlan.*
  

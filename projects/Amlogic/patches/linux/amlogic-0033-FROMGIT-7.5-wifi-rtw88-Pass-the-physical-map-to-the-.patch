@@ -1,7 +1,7 @@
-From e5e095b7d9ddba7408a089e5d0d9435256772757 Mon Sep 17 00:00:00 2001
+From f2fb80d4d9fd87a687882d6250737bfd72db90bb Mon Sep 17 00:00:00 2001
 From: Bitterblue Smith <rtl8821cerfe2@gmail.com>
 Date: Tue, 20 Oct 2026 23:50:34 +0300
-Subject: [PATCH 033/232] FROMGIT(7.5): wifi: rtw88: Pass the physical map to
+Subject: [PATCH 033/246] FROMGIT(7.5): wifi: rtw88: Pass the physical map to
  the read_efuse chip op
 
 rtw8723b_read_efuse() will need to read a byte from the physical efuse

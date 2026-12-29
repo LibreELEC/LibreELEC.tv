@@ -1,8 +1,8 @@
-From 53e8f924ec529a824307951daca9f00f64054780 Mon Sep 17 00:00:00 2001
+From bed42fe705db5fb7352bbf1c262d90f81cd1225b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Christian=20Stefan=20K=C3=B6v=C3=A9r-Draxl?=
  <ckoever@outlook.de>
 Date: Sun, 25 Oct 2026 20:22:01 +0100
-Subject: [PATCH 032/232] FROMGIT(7.5): dt-bindings: phy:
+Subject: [PATCH 032/246] FROMGIT(7.5): dt-bindings: phy:
  amlogic,g12a-usb2-phy: add S4 compatible
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

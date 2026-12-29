@@ -1,7 +1,7 @@
-From 6635e2bb3aca620915564f76fa4f3e0624c8888a Mon Sep 17 00:00:00 2001
+From 5be405bafc5e3a053c4dffa5e5ff428074f25528 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:39 +0000
-Subject: [PATCH 075/232] FROMLIST(v1): drm/bridge: dw-hdmi: Export
+Subject: [PATCH 075/246] FROMLIST(v1): drm/bridge: dw-hdmi: Export
  dw_hdmi_schedule_hpd_work() helper
 
 Export a dw_hdmi_schedule_hpd_work() helper that schedule the HPD

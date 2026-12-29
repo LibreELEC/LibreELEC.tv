@@ -1,7 +1,7 @@
-From 32d244951823f2b90c2f219a43b1c3c2c39e5995 Mon Sep 17 00:00:00 2001
+From 9995cfb3e3019d91e2ac1c3d663e497f2f2aab61 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:29 +0000
-Subject: [PATCH 065/232] FROMLIST(v1): drm/meson: dw-hdmi: Report connector
+Subject: [PATCH 065/246] FROMLIST(v1): drm/meson: dw-hdmi: Report connector
  status based on HPD bit
 
 G12A added support for RX-SENSE, status for both HPD and RX-SENSE is

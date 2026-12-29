@@ -1,7 +1,7 @@
-From e37fa1394ea2829b15a3565093c15f97f822dd5f Mon Sep 17 00:00:00 2001
+From 1dca91f28e9f1e5c98fbd2909547856668ccb82e Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:40 +0000
-Subject: [PATCH 076/232] FROMLIST(v1): drm/meson: dw-hdmi: Use
+Subject: [PATCH 076/246] FROMLIST(v1): drm/meson: dw-hdmi: Use
  dw_hdmi_schedule_hpd_work() helper
 
 Change to use the dw-hdmi HPD delayed work to handle HPD events.

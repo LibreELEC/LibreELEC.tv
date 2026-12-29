@@ -1,7 +1,7 @@
-From 1bf56db236b7cd5b11a6f41629a68c81022ea5ba Mon Sep 17 00:00:00 2001
+From 2c3a6a52549e2d4c99ed41e95dc42926c9f14032 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:54 +0000
-Subject: [PATCH 059/232] FROMLIST(v7): drm: bridge: dw_hdmi: Drop call to
+Subject: [PATCH 059/246] FROMLIST(v7): drm: bridge: dw_hdmi: Drop call to
  drm_bridge_hpd_notify()
 
 The use of calls to both drm_helper_hpd_irq_event() and

@@ -1,7 +1,7 @@
-From 3168877fae28a14806abcacdffd391db4f6ecf2a Mon Sep 17 00:00:00 2001
+From 485692853ae1bd88b2e9039a40cd5cb165d5f891 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 16 May 2026 14:28:43 +0000
-Subject: [PATCH 049/232] FROMLIST(v7): drm: bridge: dw_hdmi: Remove
+Subject: [PATCH 049/246] FROMLIST(v7): drm: bridge: dw_hdmi: Remove
  previous_mode and mode_set
 
 With the use of adjusted_mode directly from the crtc_state there is no

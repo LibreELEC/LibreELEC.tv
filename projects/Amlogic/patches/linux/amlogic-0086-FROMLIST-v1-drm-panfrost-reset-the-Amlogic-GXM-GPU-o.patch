@@ -1,7 +1,7 @@
-From 602827d8678c8f12142341db256b32bb4970b906 Mon Sep 17 00:00:00 2001
+From 6e0e424ceb7afd0beb823461939e53cc8ed3461d Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 28 Sep 2026 04:39:24 +0000
-Subject: [PATCH 086/232] FROMLIST(v1): drm/panfrost: reset the Amlogic GXM GPU
+Subject: [PATCH 086/246] FROMLIST(v1): drm/panfrost: reset the Amlogic GXM GPU
  on runtime resume
 
 After its first runtime suspend, every power-off of the Mali-T820 in

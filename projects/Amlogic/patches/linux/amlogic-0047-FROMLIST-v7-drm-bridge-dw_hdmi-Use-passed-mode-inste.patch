@@ -1,7 +1,7 @@
-From 8a2f477dd05e415959c8f3addd04760abb59f1d1 Mon Sep 17 00:00:00 2001
+From f29b95d88e8b5b4c316536da77ee702726ba5b66 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:42 +0000
-Subject: [PATCH 047/232] FROMLIST(v7): drm: bridge: dw_hdmi: Use passed mode
+Subject: [PATCH 047/246] FROMLIST(v7): drm: bridge: dw_hdmi: Use passed mode
  instead of stored previous_mode
 
 Use the passed mode instead of mixing use of passed mode and the stored

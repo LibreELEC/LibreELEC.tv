@@ -1,0 +1,29 @@
+From 82354bdbcd3cd4fbb37ee7bc063adf756cb4b9e1 Mon Sep 17 00:00:00 2001
+From: Josema <jomadeto@gmail.com>
+Date: Mon, 28 Dec 2026 18:14:01 +0100
+Subject: [PATCH 096/246] FROMLIST(v4): dt-bindings: arm: amlogic: add Magicsee
+ C400 Plus
+
+Add the board compatible for the Magicsee C400 Plus, an Amlogic S912
+(GXM) based TV box.
+
+Signed-off-by: Josema <jomadeto@gmail.com>
+---
+ Documentation/devicetree/bindings/arm/amlogic.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/arm/amlogic.yaml b/Documentation/devicetree/bindings/arm/amlogic.yaml
+index 9f73a0054fb2..41867f5c330e 100644
+--- a/Documentation/devicetree/bindings/arm/amlogic.yaml
++++ b/Documentation/devicetree/bindings/arm/amlogic.yaml
+@@ -132,6 +132,7 @@ properties:
+               - khadas,vim2
+               - kingnovel,r-box-pro
+               - libretech,aml-s912-pc
++              - magicsee,c400-plus
+               - minix,neo-u9h
+               - nexbox,a1
+               - oranth,tx9-pro
+-- 
+2.43.0
+

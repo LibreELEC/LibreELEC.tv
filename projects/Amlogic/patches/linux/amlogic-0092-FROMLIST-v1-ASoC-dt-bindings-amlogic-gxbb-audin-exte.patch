@@ -1,0 +1,33 @@
+From 0dbc1964533e0bef773640ceeb96882fa6eb4902 Mon Sep 17 00:00:00 2001
+From: Valerio Setti <vsetti@baylibre.com>
+Date: Thu, 17 Dec 2026 11:53:05 +0100
+Subject: [PATCH 092/246] FROMLIST(v1): ASoC: dt-bindings: amlogic,gxbb-audin:
+ extend register range to 1KB
+
+Following an offline discussion with Amlogic engineers, it turned out that
+AUDIN actually takes the full 1KB range. Update the example
+accordingly.
+
+Fixes: 7894dc80c49c ("ASoC: dt-bindings: add amlogic,gxbb-audin")
+Signed-off-by: Valerio Setti <vsetti@baylibre.com>
+Reviewed-by: Martin Blumenstingl <martin.blumenstingl@googlemail.com>
+---
+ Documentation/devicetree/bindings/sound/amlogic,gxbb-audin.yaml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/sound/amlogic,gxbb-audin.yaml b/Documentation/devicetree/bindings/sound/amlogic,gxbb-audin.yaml
+index 4df4796623ed..e0045f6566a2 100644
+--- a/Documentation/devicetree/bindings/sound/amlogic,gxbb-audin.yaml
++++ b/Documentation/devicetree/bindings/sound/amlogic,gxbb-audin.yaml
+@@ -60,7 +60,7 @@ examples:
+ 
+     audio-controller@a000 {
+       compatible = "amlogic,gxbb-audin";
+-      reg = <0xa000 0x148>;
++      reg = <0xa000 0x400>;
+       resets = <&reset RESET_AUDIN>;
+       interrupts = <GIC_SPI 7 IRQ_TYPE_EDGE_RISING>;
+       sound-name-prefix = "AUDIN";
+-- 
+2.43.0
+

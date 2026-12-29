@@ -16,8 +16,8 @@ PKG_PATCH_DIRS="${LINUX}"
 
 case "${LINUX}" in
   amlogic)
-    PKG_VERSION="0c2bc7e77f8a46125d6da37a048612fe7dd4be24" # 7.4-rc7
-    PKG_SHA256="17bd7796a28fb4e09ff5bd6bb879488801470f21cf386c9ca6efc2548c70c6f2"
+    PKG_VERSION="87b69755cfd30f028f8f8822a7f1ea88036f7d88" # 7.4.0
+    PKG_SHA256="c8e699c6d7a8de365999875c6a4a85d00958acf6a1d8c15e079cf839d1a9f5f7"
     PKG_URL="https://github.com/torvalds/linux/archive/${PKG_VERSION}.tar.gz"
     PKG_SOURCE_NAME="linux-${LINUX}-${PKG_VERSION}.tar.gz"
     PKG_PATCH_DIRS="default dvb"

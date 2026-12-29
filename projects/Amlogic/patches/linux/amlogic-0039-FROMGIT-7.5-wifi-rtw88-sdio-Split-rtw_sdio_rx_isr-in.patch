@@ -1,7 +1,7 @@
-From f7fbc5d7c6fe7aa42f7d05acb200d196ae73794c Mon Sep 17 00:00:00 2001
+From 20bd3fec27a3b0e12469b13ebcf766ed0ea01b35 Mon Sep 17 00:00:00 2001
 From: Alastair D'Silva <alastair@d-silva.org>
 Date: Tue, 17 Nov 2026 21:13:47 +1100
-Subject: [PATCH 039/232] FROMGIT(7.5): wifi: rtw88: sdio: Split
+Subject: [PATCH 039/246] FROMGIT(7.5): wifi: rtw88: sdio: Split
  rtw_sdio_rx_isr into 8051 and 3081 variants
 
 Split rtw_sdio_rx_isr() into separate 8051 and 3081 variants to be

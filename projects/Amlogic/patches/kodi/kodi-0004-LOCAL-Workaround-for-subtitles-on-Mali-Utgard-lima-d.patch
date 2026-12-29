@@ -1,0 +1,44 @@
+From a176b9621a670c548b90187ffc96e6b2b05c9fe3 Mon Sep 17 00:00:00 2001
+From: smf007 <froebe@gmail.com>
+Date: Tue, 21 Mar 2023 11:56:45 -0400
+Subject: [PATCH 4/9] LOCAL: Workaround for subtitles on Mali Utgard (lima)
+ devices
+
+Multiply the depth value by 0.99 so that the outmost layers are pushed
+into the rendering area.
+
+Signed-off-by: smf007 <froebe@gmail.com>
+---
+ xbmc/cores/VideoPlayer/VideoRenderers/OverlayRendererGLES.cpp | 2 +-
+ xbmc/guilib/GUIFontTTFGLES.cpp                                | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRendererGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRendererGLES.cpp
+index 801945ef47..b3275f0141 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRendererGLES.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRendererGLES.cpp
+@@ -444,7 +444,7 @@ void COverlayGlyphGLES::Render(SRenderState& state)
+     glEnableVertexAttribArray(colLoc);
+     glEnableVertexAttribArray(tex0Loc);
+ 
+-    glUniform1f(depthLoc, -1.0f);
++    glUniform1f(depthLoc, -0.99f);
+ 
+     glDrawArrays(GL_TRIANGLES, 0, page.vertexCount);
+     CRenderSystemBase::m_GUIElementCount++;
+diff --git a/xbmc/guilib/GUIFontTTFGLES.cpp b/xbmc/guilib/GUIFontTTFGLES.cpp
+index 105ff351da..1c79f44b5d 100644
+--- a/xbmc/guilib/GUIFontTTFGLES.cpp
++++ b/xbmc/guilib/GUIFontTTFGLES.cpp
+@@ -239,7 +239,7 @@ void CGUIFontTTFGLES::LastEnd()
+ 
+       // Apply the depth value of the layer
+       float depth = CServiceBroker::GetWinSystem()->GetGfxContext().GetTransformDepth();
+-      glUniform1f(depthLoc, depth);
++      glUniform1f(depthLoc, depth*0.99f);
+ 
+       glUniformMatrix4fv(matrixUniformLoc, 1, GL_FALSE, matrix);
+ 
+-- 
+2.43.0
+

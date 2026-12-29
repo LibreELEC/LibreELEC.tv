@@ -1,0 +1,33 @@
+From d0c3eb84d9609669983b7d8d228b6b5c9a6e3426 Mon Sep 17 00:00:00 2001
+From: Valerio Setti <vsetti@baylibre.com>
+Date: Thu, 17 Dec 2026 11:53:06 +0100
+Subject: [PATCH 093/246] FROMLIST(v1): ASoC: meson: audin: extend regmap range
+ to 1KB
+
+Following an offline discussion with Amlogic engineers, it turned out that
+AUDIN actually takes the full 1KB range. Extend 'max_register' to match
+the full block.
+
+Fixes: c8874647313b ("ASoC: meson: add AUDIN driver")
+Signed-off-by: Valerio Setti <vsetti@baylibre.com>
+Reviewed-by: Martin Blumenstingl <martin.blumenstingl@googlemail.com>
+---
+ sound/soc/meson/audin.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sound/soc/meson/audin.c b/sound/soc/meson/audin.c
+index 808e7d4fd31a..88532dccd976 100644
+--- a/sound/soc/meson/audin.c
++++ b/sound/soc/meson/audin.c
+@@ -120,7 +120,7 @@ static const struct regmap_config audin_regmap_cfg = {
+ 	.reg_bits	= 32,
+ 	.val_bits	= 32,
+ 	.reg_stride	= 4,
+-	.max_register	= 0x148,
++	.max_register	= 0x3fc,
+ };
+ 
+ static int audin_probe(struct platform_device *pdev)
+-- 
+2.43.0
+

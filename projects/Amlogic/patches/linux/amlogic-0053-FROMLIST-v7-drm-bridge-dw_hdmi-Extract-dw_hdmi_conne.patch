@@ -1,7 +1,7 @@
-From 8135106e89a6fa6d4dd2e9171408e01b654ced92 Mon Sep 17 00:00:00 2001
+From 031763ec0423bc3e56150398fbe4cb68b3164903 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:48 +0000
-Subject: [PATCH 053/232] FROMLIST(v7): drm: bridge: dw_hdmi: Extract
+Subject: [PATCH 053/246] FROMLIST(v7): drm: bridge: dw_hdmi: Extract
  dw_hdmi_connector_status_update()
 
 Move connector EDID update and CEC phys addr handling to a helper

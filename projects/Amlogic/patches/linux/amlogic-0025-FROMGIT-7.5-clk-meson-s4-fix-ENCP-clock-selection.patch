@@ -1,7 +1,7 @@
-From 5f40ab7ab7ce95069ccab6b5d05b88a3f7fa6711 Mon Sep 17 00:00:00 2001
+From ff74bba83acb02014414db448a2b8cd5e1ec9536 Mon Sep 17 00:00:00 2001
 From: Carlo Caione <ccaione@baylibre.com>
 Date: Thu, 29 Oct 2026 19:37:36 +0100
-Subject: [PATCH 025/232] FROMGIT(7.5): clk: meson: s4: fix ENCP clock
+Subject: [PATCH 025/246] FROMGIT(7.5): clk: meson: s4: fix ENCP clock
  selection
 
 The ENCP clock uses the wrong selector bits. Change them from [23:20]

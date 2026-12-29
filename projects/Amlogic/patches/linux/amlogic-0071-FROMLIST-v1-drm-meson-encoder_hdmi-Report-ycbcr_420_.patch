@@ -1,7 +1,7 @@
-From cf1bdbff2aa0927d4d73aba7d7602ad8d171530d Mon Sep 17 00:00:00 2001
+From cd7781dc58f998e78677abdede4f670bdf20b8c5 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:35 +0000
-Subject: [PATCH 071/232] FROMLIST(v1): drm/meson: encoder_hdmi: Report
+Subject: [PATCH 071/246] FROMLIST(v1): drm/meson: encoder_hdmi: Report
  ycbcr_420_allowed from encoder
 
 The bridge connector report ycbcr_420_allowed support when all bridges

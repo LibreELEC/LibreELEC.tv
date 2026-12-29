@@ -1,7 +1,7 @@
-From e2535412c14ed699ae067993e9bd72c1b2a1e29b Mon Sep 17 00:00:00 2001
+From 198d7f47e01fd49e5a55ab24835daf253b6e866d Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:38 +0000
-Subject: [PATCH 074/232] FROMLIST(v1): drm/meson: dw-hdmi: Use dev_err_probe()
+Subject: [PATCH 074/246] FROMLIST(v1): drm/meson: dw-hdmi: Use dev_err_probe()
  to report errors
 
 Change to use dev_err_probe() to report bind() errors consistently.

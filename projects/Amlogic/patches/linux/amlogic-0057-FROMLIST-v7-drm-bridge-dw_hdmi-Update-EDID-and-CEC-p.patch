@@ -1,7 +1,7 @@
-From cd678bb69bb30b15bab710648313f33cff5c7cbb Mon Sep 17 00:00:00 2001
+From e5f9584b03300298474c2a8c5f6ae093218e262f Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:52 +0000
-Subject: [PATCH 057/232] FROMLIST(v7): drm: bridge: dw_hdmi: Update EDID and
+Subject: [PATCH 057/246] FROMLIST(v7): drm: bridge: dw_hdmi: Update EDID and
  CEC phys addr in bridge detect()
 
 Update EDID and CEC phys addr in the bridge detect() func to closely

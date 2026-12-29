@@ -1,7 +1,7 @@
-From 1a8f4858862b3406d78747d782367502b351d563 Mon Sep 17 00:00:00 2001
+From 581c299a824a247bac938049223f2cd29c29c6ee Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:41 +0000
-Subject: [PATCH 046/232] FROMLIST(v7): drm: bridge: dw_hdmi: Call
+Subject: [PATCH 046/246] FROMLIST(v7): drm: bridge: dw_hdmi: Call
  poweron/poweroff from atomic enable/disable
 
 Change to only call poweron/poweroff from atomic_enable/atomic_disable

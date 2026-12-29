@@ -1,7 +1,7 @@
-From 7fe8acb8b095deb153b4c4c61decfd7b66a29a8e Mon Sep 17 00:00:00 2001
+From bec95c9e0cf582adadb2318460c63f9d948c242a Mon Sep 17 00:00:00 2001
 From: Alastair D'Silva <alastair@d-silva.org>
 Date: Tue, 17 Nov 2026 21:13:46 +1100
-Subject: [PATCH 038/232] FROMGIT(7.5): wifi: rtw88: sdio: Fix unhandled RX
+Subject: [PATCH 038/246] FROMGIT(7.5): wifi: rtw88: sdio: Fix unhandled RX
  request interrupt storm
 
 On 3081-based SDIO chips (observed on RTL8821CS; RTL8822BS and RTL8822CS

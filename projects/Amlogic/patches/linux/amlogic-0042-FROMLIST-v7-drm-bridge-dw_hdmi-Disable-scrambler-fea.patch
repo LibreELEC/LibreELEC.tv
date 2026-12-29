@@ -1,7 +1,7 @@
-From d6f9e51c4750f7f9d6f3b0189614dfe766f571af Mon Sep 17 00:00:00 2001
+From a50612834ed08383a6b670fdd7cdfa23b515709d Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:37 +0000
-Subject: [PATCH 042/232] FROMLIST(v7): drm: bridge: dw_hdmi: Disable scrambler
+Subject: [PATCH 042/246] FROMLIST(v7): drm: bridge: dw_hdmi: Disable scrambler
  feature when not supported
 
 The scrambler feature can be left enabled when hotplugging from a sink

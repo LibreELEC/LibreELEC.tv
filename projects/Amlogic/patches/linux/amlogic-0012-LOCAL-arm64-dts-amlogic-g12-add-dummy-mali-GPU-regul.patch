@@ -1,7 +1,7 @@
-From 3ff8a531085b4b00a729b072b3207eae535aa9b7 Mon Sep 17 00:00:00 2001
+From a7cfdb715e98ed4d84f07d435543594d06932f05 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 22 Jun 2026 16:56:15 +0000
-Subject: [PATCH 012/232] LOCAL: arm64: dts: amlogic: g12: add dummy mali GPU
+Subject: [PATCH 012/246] LOCAL: arm64: dts: amlogic: g12: add dummy mali GPU
  regulator
 
 The Mali-G31/G52 GPU OPP table specifies an operating voltage so the

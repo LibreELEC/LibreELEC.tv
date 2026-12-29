@@ -1,7 +1,7 @@
-From 12fefc6c0e3735b4dcb6bfc6c97030615f2a5fe4 Mon Sep 17 00:00:00 2001
+From 9fd35f52695c49a693b8fa488d5b11826a8ca53b Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:41 +0000
-Subject: [PATCH 077/232] FROMLIST(v1): drm/meson: dw-hdmi: Use
+Subject: [PATCH 077/246] FROMLIST(v1): drm/meson: dw-hdmi: Use
  suspend_late/resume_early/resume_noirq pm ops
 
 meson_drv_pm_suspend()/drm_mode_config_helper_suspend() and

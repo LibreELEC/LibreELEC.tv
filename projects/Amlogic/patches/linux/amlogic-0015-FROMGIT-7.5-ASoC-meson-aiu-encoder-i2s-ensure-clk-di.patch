@@ -1,7 +1,7 @@
-From 29907a9267c7e03a2919e85d6565929bcf46e7f0 Mon Sep 17 00:00:00 2001
+From 4b79f44700c521951eda2ca3b7347598ff84cddc Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Sun, 18 Oct 2026 12:18:00 +0200
-Subject: [PATCH 015/232] FROMGIT(7.5): ASoC: meson: aiu-encoder-i2s: ensure
+Subject: [PATCH 015/246] FROMGIT(7.5): ASoC: meson: aiu-encoder-i2s: ensure
  clk divider gets disabled in hw_free
 
 A recent Sashiko review [1] on this code revealed the following problem:

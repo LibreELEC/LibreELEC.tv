@@ -1,7 +1,7 @@
-From b2f23047e3ab88fdf5f9ffc47fac4e61d2902b21 Mon Sep 17 00:00:00 2001
+From a58974b4c7c3baaacb08baebf163008c00d3e1fa Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:57 +0000
-Subject: [PATCH 062/232] FROMLIST(v7): drm: bridge: dw_hdmi: Remove the empty
+Subject: [PATCH 062/246] FROMLIST(v7): drm: bridge: dw_hdmi: Remove the empty
  dw_hdmi_setup_rx_sense()
 
 The dw_hdmi_setup_rx_sense() helper is empty and no longer needed after
