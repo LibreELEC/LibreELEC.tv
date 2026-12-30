@@ -1,7 +1,7 @@
 From 63aa56a263d0d4480b4e85c6d74e5c5d46d17015 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 1 Feb 2021 19:27:40 +0000
-Subject: [PATCH 009/252] LOCAL: arm64: dts: meson: add rtc/vrtc aliases to
+Subject: [PATCH 009/259] LOCAL: arm64: dts: meson: add rtc/vrtc aliases to
  Minix NEO U9-H
 
 Add node aliases to prevent meson-vrtc from claiming /dev/rtc0

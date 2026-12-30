@@ -1,7 +1,7 @@
 From 33440aa3ad0745d20f5400546ee3d65007ad7371 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:06 -0500
-Subject: [PATCH 083/252] FROMLIST(v6): auxdisplay: TM16xx: Add support for
+Subject: [PATCH 083/259] FROMLIST(v6): auxdisplay: TM16xx: Add support for
  I2C-based controllers
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

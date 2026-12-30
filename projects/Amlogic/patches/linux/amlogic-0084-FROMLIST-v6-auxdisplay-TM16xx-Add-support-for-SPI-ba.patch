@@ -1,7 +1,7 @@
 From eafe464ffd27a9086d194ada819e1d6e647d4e59 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:07 -0500
-Subject: [PATCH 084/252] FROMLIST(v6): auxdisplay: TM16xx: Add support for
+Subject: [PATCH 084/259] FROMLIST(v6): auxdisplay: TM16xx: Add support for
  SPI-based controllers
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

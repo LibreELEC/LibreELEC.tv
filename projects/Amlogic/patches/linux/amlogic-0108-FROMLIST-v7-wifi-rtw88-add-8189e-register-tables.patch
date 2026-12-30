@@ -1,7 +1,7 @@
 From 040da422bb35fd2cad7365a6c5fb7795ba8caaac Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:46:01 +0100
-Subject: [PATCH 108/252] FROMLIST(v7): wifi: rtw88: add 8189e register tables
+Subject: [PATCH 108/259] FROMLIST(v7): wifi: rtw88: add 8189e register tables
 
 Add baseband, AGC, RF, MAC, TX power limit, and PHY gain register tables
 for RTL8189E-family chips (including SmartChip S9082C), retaining the

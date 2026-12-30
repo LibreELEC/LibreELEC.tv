@@ -1,7 +1,7 @@
 From 0dbc1964533e0bef773640ceeb96882fa6eb4902 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Thu, 17 Dec 2026 11:53:05 +0100
-Subject: [PATCH 092/252] FROMLIST(v1): ASoC: dt-bindings: amlogic,gxbb-audin:
+Subject: [PATCH 092/259] FROMLIST(v1): ASoC: dt-bindings: amlogic,gxbb-audin:
  extend register range to 1KB
 
 Following an offline discussion with Amlogic engineers, it turned out that

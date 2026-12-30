@@ -1,7 +1,7 @@
 From 412e3cf95a18748380beb750bfdc1958f5424253 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Tue, 10 Nov 2026 09:26:00 +0000
-Subject: [PATCH 156/252] media: Documentation: biblio: add VC-1, MPEG-4 Part 2
+Subject: [PATCH 156/259] media: Documentation: biblio: add VC-1, MPEG-4 Part 2
  and H.263
 
 Add bibliography entries for SMPTE 421M (VC-1), ISO/IEC 14496-2

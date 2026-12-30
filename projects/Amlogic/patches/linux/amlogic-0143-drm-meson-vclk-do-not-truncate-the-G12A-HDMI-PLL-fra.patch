@@ -1,7 +1,7 @@
 From ba983f9edfee29c53ead5b837a7e21ce6fdc0d1e Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 3 Oct 2026 14:57:52 +0000
-Subject: [PATCH 143/252] drm/meson: vclk: do not truncate the G12A HDMI PLL
+Subject: [PATCH 143/259] drm/meson: vclk: do not truncate the G12A HDMI PLL
  fraction
 
 The G12A HDMI PLL fraction is 17 bits wide, but the generic PLL path

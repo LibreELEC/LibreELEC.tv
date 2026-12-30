@@ -1,7 +1,7 @@
 From b7a7594b4675dee56cf710f480beaf88136ab7d8 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Fri, 2 Oct 2026 06:48:55 +0000
-Subject: [PATCH 152/252] drm/meson: plane: expose the pixel blend mode
+Subject: [PATCH 152/259] drm/meson: plane: expose the pixel blend mode
 
 The primary plane offers ARGB8888 and ABGR8888 without a pixel blend
 mode property, which the DRM core now reports at probe, and userspace

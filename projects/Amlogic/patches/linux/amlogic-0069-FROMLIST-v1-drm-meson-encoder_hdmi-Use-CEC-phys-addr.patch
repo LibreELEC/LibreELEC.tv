@@ -1,7 +1,7 @@
 From 8c9124c41ef9adb1a9443bf05bdb9777cba4de62 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:33 +0000
-Subject: [PATCH 069/252] FROMLIST(v1): drm/meson: encoder_hdmi: Use CEC phys
+Subject: [PATCH 069/259] FROMLIST(v1): drm/meson: encoder_hdmi: Use CEC phys
  addr from display_info
 
 The dw-hdmi bridge detect() func now updates EDID for the connector.

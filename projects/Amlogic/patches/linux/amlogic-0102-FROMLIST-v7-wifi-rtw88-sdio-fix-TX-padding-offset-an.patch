@@ -1,7 +1,7 @@
 From 0d15edebaef2f2426aa5359d684105e9cec198b8 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:55 +0100
-Subject: [PATCH 102/252] FROMLIST(v7): wifi: rtw88: sdio: fix TX padding
+Subject: [PATCH 102/259] FROMLIST(v7): wifi: rtw88: sdio: fix TX padding
  offset and status ordering
 
 Record the full padded TX descriptor offset in rtw_sdio_tx_data so

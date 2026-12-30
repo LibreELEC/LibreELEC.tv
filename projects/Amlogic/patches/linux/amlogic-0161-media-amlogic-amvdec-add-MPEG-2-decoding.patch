@@ -1,7 +1,7 @@
 From f55f8941c9c334392f85347ce7ce3c47178e743c Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:38 -0700
-Subject: [PATCH 161/252] media: amlogic: amvdec: add MPEG-2 decoding
+Subject: [PATCH 161/259] media: amlogic: amvdec: add MPEG-2 decoding
 
 Decode MPEG-2 slice requests with the multi-instance firmware. Synthesize
 sequence and picture headers from controls, resolve prediction buffers

@@ -1,7 +1,7 @@
 From 32f5fe72149e98297f1e3c956c679fa75eb12dcc Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 130/252] drm/display: bridge_connector: restore the max bpc
+Subject: [PATCH 130/259] drm/display: bridge_connector: restore the max bpc
  default
 
 drm_bridge_connector_create_state() leaves max_requested_bpc at 0, a

@@ -1,7 +1,7 @@
 From 4e26d51102477ffe4483fda7d1a1d7e5d6852c05 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Fri, 2 Oct 2026 05:58:23 +0000
-Subject: [PATCH 148/252] drm/bridge: dw-hdmi: always enable the HDCP keep-out
+Subject: [PATCH 148/259] drm/bridge: dw-hdmi: always enable the HDCP keep-out
  window
 
 The frame composer enables the HDCP keep-out window only when HDCP is

@@ -1,7 +1,7 @@
 From 9d9594646d83acf1297fbed492d8090c4fe28a74 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Thu, 1 Oct 2026 10:34:18 +0000
-Subject: [PATCH 150/252] drm/meson: update the HDR infoframe without a modeset
+Subject: [PATCH 150/259] drm/meson: update the HDR infoframe without a modeset
 
 The HDMI encoder forces a modeset whenever the HDR output metadata
 changes, so the output is torn down and the sink resynchronises. Players

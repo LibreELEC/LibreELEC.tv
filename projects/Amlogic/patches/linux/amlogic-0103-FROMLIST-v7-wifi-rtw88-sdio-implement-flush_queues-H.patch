@@ -1,7 +1,7 @@
 From 4946adb29075eb625e4e65ab351f5c5824d7b8fc Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:56 +0100
-Subject: [PATCH 103/252] FROMLIST(v7): wifi: rtw88: sdio: implement
+Subject: [PATCH 103/259] FROMLIST(v7): wifi: rtw88: sdio: implement
  flush_queues HCI callback
 
 Implement .flush_queues in rtw_sdio_ops so mac80211 flush requests

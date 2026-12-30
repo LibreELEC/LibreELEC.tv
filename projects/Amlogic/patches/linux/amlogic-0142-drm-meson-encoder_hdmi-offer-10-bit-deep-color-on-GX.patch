@@ -1,7 +1,7 @@
 From 6a6852d2c7233c83d53844ac2a43e4ac57c7e611 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 12 Sep 2026 15:17:52 +0000
-Subject: [PATCH 142/252] drm/meson: encoder_hdmi: offer 10-bit deep color on
+Subject: [PATCH 142/259] drm/meson: encoder_hdmi: offer 10-bit deep color on
  GXM
 
 GXM has a 10-bit video pipeline that dithers 12 bits down to 10, and

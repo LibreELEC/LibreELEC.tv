@@ -1,7 +1,7 @@
 From 55f31ca618ef36c65ec805a92b45567ef6211289 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:05 -0500
-Subject: [PATCH 082/252] FROMLIST(v6): auxdisplay: TM16xx: Add keypad support
+Subject: [PATCH 082/259] FROMLIST(v6): auxdisplay: TM16xx: Add keypad support
  for scanning matrix keys
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

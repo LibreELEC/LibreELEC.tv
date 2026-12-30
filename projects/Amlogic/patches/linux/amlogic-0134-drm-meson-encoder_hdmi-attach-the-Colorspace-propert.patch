@@ -1,7 +1,7 @@
 From a5aacbd5c2e1ba0a45e0dee7c248cabf1e573916 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 134/252] drm/meson: encoder_hdmi: attach the Colorspace
+Subject: [PATCH 134/259] drm/meson: encoder_hdmi: attach the Colorspace
  property
 
 HDR10 output requires BT.2020 colorimetry in the AVI infoframe.

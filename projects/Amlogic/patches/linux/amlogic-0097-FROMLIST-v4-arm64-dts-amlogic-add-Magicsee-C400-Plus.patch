@@ -1,7 +1,7 @@
 From 14059fbb2d7ae414fdf889d177a5121bdd343b0e Mon Sep 17 00:00:00 2001
 From: Josema <jomadeto@gmail.com>
 Date: Mon, 28 Dec 2026 18:14:02 +0100
-Subject: [PATCH 097/252] FROMLIST(v4): arm64: dts: amlogic: add Magicsee C400
+Subject: [PATCH 097/259] FROMLIST(v4): arm64: dts: amlogic: add Magicsee C400
  Plus
 
 Add device tree for the Magicsee C400 Plus, an Amlogic S912 (GXM)

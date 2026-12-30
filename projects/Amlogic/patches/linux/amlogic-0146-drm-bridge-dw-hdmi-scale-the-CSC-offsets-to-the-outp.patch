@@ -1,7 +1,7 @@
 From 5f94368d8e131328802435c3792095707f9cf47a Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 26 Sep 2026 16:14:30 +0000
-Subject: [PATCH 146/252] drm/bridge: dw-hdmi: scale the CSC offsets to the
+Subject: [PATCH 146/259] drm/bridge: dw-hdmi: scale the CSC offsets to the
  output color depth
 
 The CSC coefficients are gains and do not depend on the color depth,

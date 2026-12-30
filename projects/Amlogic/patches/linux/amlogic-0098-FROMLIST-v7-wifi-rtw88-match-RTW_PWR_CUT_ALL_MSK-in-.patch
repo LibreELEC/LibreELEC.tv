@@ -1,7 +1,7 @@
 From a34b26faf9872ae60213d4895dd24cb97782f911 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:52 +0100
-Subject: [PATCH 098/252] FROMLIST(v7): wifi: rtw88: match RTW_PWR_CUT_ALL_MSK
+Subject: [PATCH 098/259] FROMLIST(v7): wifi: rtw88: match RTW_PWR_CUT_ALL_MSK
  in rtw_sub_pwr_seq_parser
 
 Chips with cut_version >= 7 shift cut_version_to_mask() past u8 and yield

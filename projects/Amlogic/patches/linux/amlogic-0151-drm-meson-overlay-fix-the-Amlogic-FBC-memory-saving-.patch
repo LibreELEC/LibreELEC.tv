@@ -1,7 +1,7 @@
 From 44210556e8e27f315161c1beb1354ed2b4fd388a Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Mon, 28 Sep 2026 07:20:35 +0000
-Subject: [PATCH 151/252] drm/meson: overlay: fix the Amlogic FBC memory saving
+Subject: [PATCH 151/259] drm/meson: overlay: fix the Amlogic FBC memory saving
  mode check
 
 The memory saving test masks the modifier with a full Amlogic FBC

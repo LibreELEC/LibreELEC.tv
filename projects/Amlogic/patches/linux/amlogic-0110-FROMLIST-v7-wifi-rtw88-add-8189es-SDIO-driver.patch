@@ -1,7 +1,7 @@
 From a0a7e4bee39947d0916564529bb1b3208727d350 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:46:03 +0100
-Subject: [PATCH 110/252] FROMLIST(v7): wifi: rtw88: add 8189es SDIO driver
+Subject: [PATCH 110/259] FROMLIST(v7): wifi: rtw88: add 8189es SDIO driver
 
 Add the rtw88_8189es SDIO bus glue driver binding SmartChip S9082C SDIO
 (02e7:9082) to rtw8189e_hw_spec, along with Kconfig and Makefile entries.

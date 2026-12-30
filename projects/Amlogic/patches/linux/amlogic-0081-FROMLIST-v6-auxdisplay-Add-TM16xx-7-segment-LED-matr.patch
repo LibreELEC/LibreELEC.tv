@@ -1,7 +1,7 @@
 From 45e24812bcd3e9851e5112ca2290f239217f25e5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jean-Fran=C3=A7ois=20Lessard?= <jefflessard3@gmail.com>
 Date: Fri, 21 Nov 2025 09:59:04 -0500
-Subject: [PATCH 081/252] FROMLIST(v6): auxdisplay: Add TM16xx 7-segment LED
+Subject: [PATCH 081/259] FROMLIST(v6): auxdisplay: Add TM16xx 7-segment LED
  matrix display controllers driver
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

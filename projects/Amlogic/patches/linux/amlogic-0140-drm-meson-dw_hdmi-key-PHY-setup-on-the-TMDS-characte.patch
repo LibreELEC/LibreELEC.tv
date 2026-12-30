@@ -1,7 +1,7 @@
 From c711f71cb2e13f8e0e7f2e618d835f326565c913 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 140/252] drm/meson: dw_hdmi: key PHY setup on the TMDS
+Subject: [PATCH 140/259] drm/meson: dw_hdmi: key PHY setup on the TMDS
  character rate
 
 The PHY band and swing selection and the TMDS clock pattern are keyed on

@@ -1,7 +1,7 @@
 From 2ed1c0ae31d7e246ff97ed3232cad5c13dc31223 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 132/252] drm/bridge: dw-hdmi: list deep color output formats
+Subject: [PATCH 132/259] drm/bridge: dw-hdmi: list deep color output formats
  before RGB888
 
 The bridge chain selects the first output format that every bridge can

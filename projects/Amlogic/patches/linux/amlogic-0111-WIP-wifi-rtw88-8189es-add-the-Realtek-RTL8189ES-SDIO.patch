@@ -1,7 +1,7 @@
 From e5bc6cab231c47fb557f7fff8da3f9f2d0e03d0b Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Fri, 11 Dec 2026 05:49:46 +0000
-Subject: [PATCH 111/252] WIP: wifi: rtw88: 8189es: add the Realtek RTL8189ES
+Subject: [PATCH 111/259] WIP: wifi: rtw88: 8189es: add the Realtek RTL8189ES
  SDIO ID
 
 RTL8189ES modules identify as Realtek 024c:8179, not as the SmartChip

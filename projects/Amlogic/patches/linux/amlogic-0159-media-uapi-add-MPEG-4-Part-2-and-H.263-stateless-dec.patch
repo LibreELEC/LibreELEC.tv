@@ -1,7 +1,7 @@
 From f941aca552587ca969d6e19c395213717d943751 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Tue, 10 Nov 2026 09:26:00 +0000
-Subject: [PATCH 159/252] media: uapi: add MPEG-4 Part 2 and H.263 stateless
+Subject: [PATCH 159/259] media: uapi: add MPEG-4 Part 2 and H.263 stateless
  decoder support
 
 Add the V4L2_PIX_FMT_MPEG4_SLICE and V4L2_PIX_FMT_H263_SLICE pixel

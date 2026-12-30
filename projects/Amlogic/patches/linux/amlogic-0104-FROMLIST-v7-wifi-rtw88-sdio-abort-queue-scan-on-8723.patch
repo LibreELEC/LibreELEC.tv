@@ -1,7 +1,7 @@
 From 7f0f04437e161faefadd4134fa1c0a106be5298d Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:57 +0100
-Subject: [PATCH 104/252] FROMLIST(v7): wifi: rtw88: sdio: abort queue scan on
+Subject: [PATCH 104/259] FROMLIST(v7): wifi: rtw88: sdio: abort queue scan on
  8723bs OQT timeout
 
 Return -ETIMEDOUT instead of -EBUSY from rtw_sdio_8723bs_wait_tx_oqt()

@@ -1,7 +1,7 @@
 From 86809bc2ef5fc2c9c7a2fb07f20ab4ea720b177c Mon Sep 17 00:00:00 2001
 From: Andreas Baierl <ichgeh@imkreisrum.de>
 Date: Mon, 9 Nov 2026 09:54:54 +0100
-Subject: [PATCH 165/252] fixup! media: amlogic: amvdec: add H.264 decoding
+Subject: [PATCH 165/259] fixup! media: amlogic: amvdec: add H.264 decoding
 
 media: amlogic: amvdec: h264: abort a frame if no capture is picked
 

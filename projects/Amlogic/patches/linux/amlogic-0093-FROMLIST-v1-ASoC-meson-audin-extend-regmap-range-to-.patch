@@ -1,7 +1,7 @@
 From d0c3eb84d9609669983b7d8d228b6b5c9a6e3426 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Thu, 17 Dec 2026 11:53:06 +0100
-Subject: [PATCH 093/252] FROMLIST(v1): ASoC: meson: audin: extend regmap range
+Subject: [PATCH 093/259] FROMLIST(v1): ASoC: meson: audin: extend regmap range
  to 1KB
 
 Following an offline discussion with Amlogic engineers, it turned out that

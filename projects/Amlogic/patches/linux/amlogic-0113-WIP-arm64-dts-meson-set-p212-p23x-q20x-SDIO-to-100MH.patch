@@ -1,7 +1,7 @@
 From 66f7f445779018966f2aafc9f12dcadea632d286 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Tue, 18 Jan 2022 15:09:12 +0000
-Subject: [PATCH 113/252] WIP: arm64: dts: meson: set p212/p23x/q20x SDIO to
+Subject: [PATCH 113/259] WIP: arm64: dts: meson: set p212/p23x/q20x SDIO to
  100MHz
 
 Amlogic datasheets describe 50MHz max-frequency for SDIO on GXL/GXM but

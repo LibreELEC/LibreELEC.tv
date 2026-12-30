@@ -1,7 +1,7 @@
 From e43db4e17ed93b6386b46bcd624fd5f4c6ede2d7 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:57 +0100
-Subject: [PATCH 101/252] FROMLIST(v7): mmc: sdio_ids: add SmartChip S9082C
+Subject: [PATCH 101/259] FROMLIST(v7): mmc: sdio_ids: add SmartChip S9082C
  SDIO vendor and device IDs
 
 Add SDIO_VENDOR_ID_SMARTCHIP (0x02e7) and SDIO_DEVICE_ID_SMARTCHIP_S9082C

@@ -1,7 +1,7 @@
 From 763b8d6e1765256c4b84d4e8a7cd3956a20c7ccc Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?De=C3=A9=20G=C3=A1bor?= <dee.gabor@gmail.com>
 Date: Sun, 4 Jan 2026 16:45:39 +0100
-Subject: [PATCH 121/252] WIP: arm64: dts: amlogic: s905d-vero4k-plus: fix
+Subject: [PATCH 121/259] WIP: arm64: dts: amlogic: s905d-vero4k-plus: fix
  ethernet configuration
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

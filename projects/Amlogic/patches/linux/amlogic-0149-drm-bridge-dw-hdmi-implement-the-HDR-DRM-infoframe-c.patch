@@ -1,7 +1,7 @@
 From dddf554ef2588bdc5db6b6c498888b1818eeb861 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Thu, 1 Oct 2026 10:33:08 +0000
-Subject: [PATCH 149/252] drm/bridge: dw-hdmi: implement the HDR DRM infoframe
+Subject: [PATCH 149/259] drm/bridge: dw-hdmi: implement the HDR DRM infoframe
  callbacks
 
 The Dynamic Range and Mastering infoframe is only programmed when the

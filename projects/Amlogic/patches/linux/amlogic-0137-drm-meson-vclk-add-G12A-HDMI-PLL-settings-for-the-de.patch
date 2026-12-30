@@ -1,7 +1,7 @@
 From bf04e232573473f7fec03bc75f8711a9ff4c6c1d Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 137/252] drm/meson: vclk: add G12A HDMI PLL settings for the
+Subject: [PATCH 137/259] drm/meson: vclk: add G12A HDMI PLL settings for the
  deep color VCOs
 
 Deep color requires the HDMI PLL at 3712.5 MHz (TMDS x1.25) and

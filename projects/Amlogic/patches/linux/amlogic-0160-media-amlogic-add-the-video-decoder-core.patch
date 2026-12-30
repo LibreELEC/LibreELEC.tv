@@ -1,7 +1,7 @@
 From 8f0eeba39a33696132ad1bb027b8a2bc09717c78 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:36 -0700
-Subject: [PATCH 160/252] media: amlogic: add the video decoder core
+Subject: [PATCH 160/259] media: amlogic: add the video decoder core
 
 Add the meson-amvdec platform driver to replace staging meson/vdec on
 GXBB, GXL, GXLX, GXM, G12A, G12B and SM1. Provide a stateless-only V4L2

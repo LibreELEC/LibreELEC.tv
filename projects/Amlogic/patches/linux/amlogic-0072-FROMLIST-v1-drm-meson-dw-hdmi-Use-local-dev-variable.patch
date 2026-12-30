@@ -1,7 +1,7 @@
 From f21976f58a20ac987c1ea5da188a94b1be8efd10 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 19:47:36 +0000
-Subject: [PATCH 072/252] FROMLIST(v1): drm/meson: dw-hdmi: Use local dev
+Subject: [PATCH 072/259] FROMLIST(v1): drm/meson: dw-hdmi: Use local dev
  variable consistently in bind()
 
 Replace indirect struct device accesses via pdev->dev with the local dev
