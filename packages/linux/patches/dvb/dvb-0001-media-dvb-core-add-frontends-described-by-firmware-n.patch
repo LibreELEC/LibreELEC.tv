@@ -1,0 +1,690 @@
+From a6156aac951ad61bbcd8d2f71f906a97423cd183 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 21:15:20 +0200
+Subject: [PATCH 01/81] media: dvb-core: add frontends described by firmware
+ nodes
+
+On boards described by device tree, the chips of a DVB frontend are
+devices on an I2C bus. A demodulator's TS output feeds a TS input of
+the SoC, and tuners, LNB controllers or other parts feed the
+demodulator's signal input. Bridge drivers for PCI and USB cards create
+these chips with platform data and attach them to each other in code.
+Nothing ties DT-described chips to each other or to the TS receiver.
+
+Describe the signal path with the firmware graph. Port 0 of a part is
+its signal input and port 1 its output. Add a provider/consumer layer
+to dvb-core:
+
+- devm_dvb_fe_part_register(): a chip driver registers a
+  struct dvb_fe_part with its input and output ports. A demodulator
+  provides its frontend with get_frontend(); every other part has an
+  attach() hook into the demodulator's frontend, and optionally a
+  detach().
+- devm_dvb_frontend_get(): a TS receiver passes its endpoint of a TS
+  link. It gets the frontend of the demodulator at the other end, with
+  every part reachable through the demodulator's input port attached.
+  A part that is not registered yet returns -EPROBE_DEFER; a disabled
+  demodulator returns -ENODEV. The receiver gets managed device links to
+  all parts, so unbinding a part unbinds the receiver first. The modules
+  of the parts are pinned while the frontend is used.
+- dvb_fwnode_ts_endpoint_parse(): the bus width, serial data line,
+  clock edge, gapped clock and control line polarities of a TS endpoint.
+
+The struct dvb_frontend of such a demodulator lives as long as its
+driver, so it can be registered again after the receiver is rebound.
+dvb_register_frontend() now resets fe->exit, which the frontend thread
+leaves at DVB_FE_DEVICE_REMOVED when it is stopped. __dvb_frontend_free()
+clears fe->frontend_priv, so dvb_frontend_detach() on a frontend that is
+not registered does not drop the reference of an earlier registration a
+second time.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ .../driver-api/media/dtv-frontend.rst         |   5 +
+ drivers/media/dvb-core/Makefile               |   2 +-
+ drivers/media/dvb-core/dvb_frontend.c         |   8 +
+ drivers/media/dvb-core/dvb_fwnode.c           | 402 ++++++++++++++++++
+ include/media/dvb_fwnode.h                    | 170 ++++++++
+ 5 files changed, 586 insertions(+), 1 deletion(-)
+ create mode 100644 drivers/media/dvb-core/dvb_fwnode.c
+ create mode 100644 include/media/dvb_fwnode.h
+
+diff --git a/Documentation/driver-api/media/dtv-frontend.rst b/Documentation/driver-api/media/dtv-frontend.rst
+index ea43cdb5b0e4..14f01d539f36 100644
+--- a/Documentation/driver-api/media/dtv-frontend.rst
++++ b/Documentation/driver-api/media/dtv-frontend.rst
+@@ -443,3 +443,8 @@ Digital TV Frontend functions and types
+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 
+ .. kernel-doc:: include/media/dvb_frontend.h
++
++Frontends described by firmware nodes
++~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++
++.. kernel-doc:: include/media/dvb_fwnode.h
+diff --git a/drivers/media/dvb-core/Makefile b/drivers/media/dvb-core/Makefile
+index 1cb3ca67bed9..fdbfd41ce82d 100644
+--- a/drivers/media/dvb-core/Makefile
++++ b/drivers/media/dvb-core/Makefile
+@@ -7,7 +7,7 @@ dvb-net-$(CONFIG_DVB_NET) := dvb_net.o
+ dvb-vb2-$(CONFIG_DVB_MMAP) := dvb_vb2.o
+ 
+ dvb-core-objs := dvbdev.o dmxdev.o dvb_demux.o			\
+-		 dvb_ca_en50221.o dvb_frontend.o		\
++		 dvb_ca_en50221.o dvb_frontend.o dvb_fwnode.o	\
+ 		 $(dvb-net-y) dvb_ringbuffer.o $(dvb-vb2-y)
+ 
+ obj-$(CONFIG_DVB_CORE) += dvb-core.o
+diff --git a/drivers/media/dvb-core/dvb_frontend.c b/drivers/media/dvb-core/dvb_frontend.c
+index 0286da57f382..9c0ed5585f2d 100644
+--- a/drivers/media/dvb-core/dvb_frontend.c
++++ b/drivers/media/dvb-core/dvb_frontend.c
+@@ -136,6 +136,12 @@ static void __dvb_frontend_free(struct dvb_frontend *fe)
+ {
+ 	struct dvb_frontend_private *fepriv = fe->frontend_priv;
+ 
++	/*
++	 * Mark the frontend as not registered, so that it can be registered
++	 * or detached again. Do it before the release callback frees @fe.
++	 */
++	fe->frontend_priv = NULL;
++
+ 	if (fepriv)
+ 		dvb_device_put(fepriv->dvbdev);
+ 
+@@ -3065,6 +3071,8 @@ int dvb_register_frontend(struct dvb_adapter *dvb,
+ 	init_waitqueue_head(&fepriv->events.wait_queue);
+ 	mutex_init(&fepriv->events.mtx);
+ 	fe->dvb = dvb;
++	/* the thread of an earlier registration may have left it set */
++	fe->exit = DVB_FE_NO_EXIT;
+ 	fepriv->inversion = INVERSION_OFF;
+ 
+ 	dev_info(fe->dvb->device,
+diff --git a/drivers/media/dvb-core/dvb_fwnode.c b/drivers/media/dvb-core/dvb_fwnode.c
+new file mode 100644
+index 000000000000..53e1fee3f7eb
+--- /dev/null
++++ b/drivers/media/dvb-core/dvb_fwnode.c
+@@ -0,0 +1,402 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * DVB frontends described by firmware nodes
++ *
++ * Frontend parts register themselves in a list. A TS receiver follows the
++ * firmware graph from its endpoint to a demodulator and from there through
++ * the input ports to the other parts, claims them and assembles the
++ * frontend.
++ */
++
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/export.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/property.h>
++#include <linux/slab.h>
++
++#include <media/dvb_frontend.h>
++#include <media/dvb_fwnode.h>
++
++/* demodulator, tuners, SEC and other parts of one frontend */
++#define DVB_FE_MAX_PARTS	8
++
++static DEFINE_MUTEX(dvb_fe_parts_lock);
++static LIST_HEAD(dvb_fe_parts);
++
++/**
++ * struct dvb_fe_chain - the parts of a frontend used by a TS receiver
++ * @consumer: device of the TS receiver
++ * @fe: frontend of the demodulator
++ * @parts: the demodulator, then the parts behind its input
++ * @owners: modules of the drivers of @parts
++ * @num_parts: number of entries in @parts
++ * @num_claimed: parts marked busy, linked and with their module pinned
++ * @num_attached: parts after the demodulator attached to @fe
++ */
++struct dvb_fe_chain {
++	struct device *consumer;
++	struct dvb_frontend *fe;
++	struct dvb_fe_part *parts[DVB_FE_MAX_PARTS];
++	struct module *owners[DVB_FE_MAX_PARTS];
++	unsigned int num_parts;
++	unsigned int num_claimed;
++	unsigned int num_attached;
++};
++
++static struct dvb_fe_part *dvb_fe_part_find(const struct fwnode_handle *fwnode,
++					    u32 port)
++{
++	struct dvb_fe_part *part;
++
++	lockdep_assert_held(&dvb_fe_parts_lock);
++
++	list_for_each_entry(part, &dvb_fe_parts, list)
++		if (dev_fwnode(part->dev) == fwnode && part->out_port == port)
++			return part;
++
++	return NULL;
++}
++
++static void dvb_fe_part_unregister(void *data)
++{
++	struct dvb_fe_part *part = data;
++
++	mutex_lock(&dvb_fe_parts_lock);
++	WARN_ON(part->busy);
++	list_del(&part->list);
++	mutex_unlock(&dvb_fe_parts_lock);
++}
++
++int devm_dvb_fe_part_register(struct dvb_fe_part *part)
++{
++	bool demod;
++	int ret = 0;
++
++	if (!part->dev || !dev_fwnode(part->dev) || !part->ops)
++		return -EINVAL;
++
++	/* a demodulator provides a frontend, every other part attaches to one */
++	demod = !!part->ops->get_frontend;
++	if (demod == !!part->ops->attach)
++		return -EINVAL;
++
++	part->busy = false;
++
++	mutex_lock(&dvb_fe_parts_lock);
++	if (dvb_fe_part_find(dev_fwnode(part->dev), part->out_port))
++		ret = -EEXIST;
++	else
++		list_add_tail(&part->list, &dvb_fe_parts);
++	mutex_unlock(&dvb_fe_parts_lock);
++	if (ret)
++		return ret;
++
++	return devm_add_action_or_reset(part->dev, dvb_fe_part_unregister, part);
++}
++EXPORT_SYMBOL_GPL(devm_dvb_fe_part_register);
++
++/*
++ * Add the part whose output port is the remote end of @ep to @chain. @demod
++ * is set for the endpoint of the TS receiver, whose remote end must be the
++ * TS output of a demodulator.
++ */
++static int dvb_fe_chain_add(struct dvb_fe_chain *chain,
++			    struct fwnode_handle *ep, bool demod)
++{
++	struct fwnode_handle *remote __free(fwnode_handle) =
++		fwnode_graph_get_remote_endpoint(ep);
++	struct fwnode_handle *parent __free(fwnode_handle) = NULL;
++	struct fwnode_endpoint fep;
++	struct dvb_fe_part *part;
++	unsigned int i;
++	int ret;
++
++	if (!remote)
++		return -ENOLINK;
++
++	parent = fwnode_graph_get_port_parent(remote);
++	if (!parent)
++		return -ENOLINK;
++
++	if (!fwnode_device_is_available(parent))
++		return -ENODEV;
++
++	ret = fwnode_graph_parse_endpoint(remote, &fep);
++	if (ret)
++		return ret;
++
++	part = dvb_fe_part_find(parent, fep.port);
++	if (!part)
++		return dev_err_probe(chain->consumer, -EPROBE_DEFER,
++				     "waiting for %pfwf port %u\n",
++				     parent, fep.port);
++
++	if (demod != !!part->ops->get_frontend) {
++		dev_err(chain->consumer, "%pfwf port %u is not a %s output\n",
++			parent, fep.port,
++			demod ? "demodulator" : "tuner or SEC");
++		return -EINVAL;
++	}
++
++	if (part->busy) {
++		dev_err(chain->consumer, "%pfwf is used for another TS input\n",
++			parent);
++		return -EBUSY;
++	}
++
++	for (i = 0; i < chain->num_parts; i++) {
++		if (chain->parts[i] == part) {
++			dev_err(chain->consumer, "loop at %pfwf\n", parent);
++			return -ELOOP;
++		}
++	}
++
++	if (chain->num_parts == ARRAY_SIZE(chain->parts)) {
++		dev_err(chain->consumer, "more than %u frontend parts\n",
++			DVB_FE_MAX_PARTS);
++		return -E2BIG;
++	}
++
++	chain->parts[chain->num_parts++] = part;
++
++	return 0;
++}
++
++/* Collect the demodulator behind @endpoint and the parts behind its input */
++static int dvb_fe_chain_collect(struct dvb_fe_chain *chain,
++				struct fwnode_handle *endpoint)
++{
++	unsigned int i;
++	int ret;
++
++	lockdep_assert_held(&dvb_fe_parts_lock);
++
++	ret = dvb_fe_chain_add(chain, endpoint, true);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < chain->num_parts; i++) {
++		struct dvb_fe_part *part = chain->parts[i];
++		struct fwnode_handle *ep;
++
++		if (part->in_port == DVB_FE_PORT_NONE)
++			continue;
++
++		fwnode_graph_for_each_endpoint(dev_fwnode(part->dev), ep) {
++			struct fwnode_endpoint fep;
++
++			if (fwnode_graph_parse_endpoint(ep, &fep) ||
++			    fep.port != part->in_port)
++				continue;
++
++			ret = dvb_fe_chain_add(chain, ep, false);
++			/* unconnected and disabled inputs are left out */
++			if (ret == -ENOLINK || ret == -ENODEV)
++				continue;
++			if (ret) {
++				fwnode_handle_put(ep);
++				return ret;
++			}
++		}
++	}
++
++	return 0;
++}
++
++static int dvb_fe_chain_claim(struct dvb_fe_chain *chain)
++{
++	unsigned int i;
++
++	lockdep_assert_held(&dvb_fe_parts_lock);
++
++	for (i = 0; i < chain->num_parts; i++) {
++		struct dvb_fe_part *part = chain->parts[i];
++		struct device_link *link;
++
++		/*
++		 * The managed link makes the driver core unbind the TS
++		 * receiver before the driver of the part. If that driver is
++		 * already being unbound, the part is about to go away.
++		 */
++		link = device_link_add(chain->consumer, part->dev,
++				       DL_FLAG_AUTOREMOVE_CONSUMER);
++		if (!link) {
++			dev_err(chain->consumer, "cannot link to %s\n",
++				dev_name(part->dev));
++			return -EINVAL;
++		}
++		if (READ_ONCE(link->status) == DL_STATE_SUPPLIER_UNBIND)
++			return dev_err_probe(chain->consumer, -EPROBE_DEFER,
++					     "%s is being unbound\n",
++					     dev_name(part->dev));
++
++		chain->owners[i] = part->dev->driver->owner;
++		if (!try_module_get(chain->owners[i]))
++			return dev_err_probe(chain->consumer, -EPROBE_DEFER,
++					     "driver of %s is being removed\n",
++					     dev_name(part->dev));
++
++		part->busy = true;
++		chain->num_claimed++;
++	}
++
++	return 0;
++}
++
++static void dvb_fe_chain_unclaim(struct dvb_fe_chain *chain)
++{
++	unsigned int i;
++
++	mutex_lock(&dvb_fe_parts_lock);
++	for (i = 0; i < chain->num_claimed; i++)
++		chain->parts[i]->busy = false;
++	mutex_unlock(&dvb_fe_parts_lock);
++
++	for (i = 0; i < chain->num_claimed; i++)
++		module_put(chain->owners[i]);
++
++	chain->num_claimed = 0;
++}
++
++static void dvb_fe_chain_detach(struct dvb_fe_chain *chain)
++{
++	while (chain->num_attached) {
++		struct dvb_fe_part *part = chain->parts[chain->num_attached--];
++
++		if (part->ops->detach)
++			part->ops->detach(part, chain->fe);
++	}
++
++	dvb_frontend_detach(chain->fe);
++	chain->fe = NULL;
++}
++
++static void dvb_fe_chain_release(void *data)
++{
++	struct dvb_fe_chain *chain = data;
++
++	dvb_fe_chain_detach(chain);
++	dvb_fe_chain_unclaim(chain);
++	kfree(chain);
++}
++
++struct dvb_frontend *devm_dvb_frontend_get(struct device *dev,
++					   struct fwnode_handle *endpoint)
++{
++	struct dvb_fe_chain *chain;
++	struct dvb_frontend *fe;
++	int ret;
++
++	chain = kzalloc_obj(*chain);
++	if (!chain)
++		return ERR_PTR(-ENOMEM);
++
++	chain->consumer = dev;
++
++	mutex_lock(&dvb_fe_parts_lock);
++	ret = dvb_fe_chain_collect(chain, endpoint);
++	if (!ret)
++		ret = dvb_fe_chain_claim(chain);
++	mutex_unlock(&dvb_fe_parts_lock);
++	if (ret)
++		goto err_unclaim;
++
++	fe = chain->parts[0]->ops->get_frontend(chain->parts[0]);
++	if (IS_ERR_OR_NULL(fe)) {
++		ret = fe ? PTR_ERR(fe) : -ENODEV;
++		dev_err(dev, "no frontend from %s: %d\n",
++			dev_name(chain->parts[0]->dev), ret);
++		goto err_unclaim;
++	}
++	chain->fe = fe;
++
++	while (chain->num_attached + 1 < chain->num_parts) {
++		struct dvb_fe_part *part = chain->parts[chain->num_attached + 1];
++
++		ret = part->ops->attach(part, fe);
++		if (ret) {
++			dev_err(dev, "attaching %s failed: %d\n",
++				dev_name(part->dev), ret);
++			goto err_detach;
++		}
++		chain->num_attached++;
++	}
++
++	ret = devm_add_action_or_reset(dev, dvb_fe_chain_release, chain);
++	if (ret)
++		return ERR_PTR(ret);
++
++	return fe;
++
++err_detach:
++	dvb_fe_chain_detach(chain);
++err_unclaim:
++	dvb_fe_chain_unclaim(chain);
++	kfree(chain);
++	return ERR_PTR(ret);
++}
++EXPORT_SYMBOL_GPL(devm_dvb_frontend_get);
++
++static int dvb_fwnode_ts_polarity(struct fwnode_handle *fwnode,
++				  const char *propname, bool *active_low)
++{
++	u32 val;
++
++	*active_low = false;
++
++	if (fwnode_property_read_u32(fwnode, propname, &val))
++		return 0;
++	if (val > 1)
++		return -EINVAL;
++
++	*active_low = !val;
++
++	return 0;
++}
++
++int dvb_fwnode_ts_endpoint_parse(struct fwnode_handle *fwnode,
++				 struct dvb_ts_endpoint *ts)
++{
++	u32 val;
++	int ret;
++
++	memset(ts, 0, sizeof(*ts));
++
++	ret = fwnode_graph_parse_endpoint(fwnode, &ts->base);
++	if (ret)
++		return ret;
++
++	if (fwnode_property_read_u32(fwnode, "bus-width", &ts->bus_width) ||
++	    (ts->bus_width != 1 && ts->bus_width != 8))
++		return -EINVAL;
++
++	if (!fwnode_property_read_u32(fwnode, "data-shift", &val)) {
++		/* a serial bus uses one of the lines, a parallel bus all */
++		if (val > 7 || (ts->bus_width == 8 && val))
++			return -EINVAL;
++		ts->data_shift = val;
++	}
++
++	if (!fwnode_property_read_u32(fwnode, "pclk-sample", &val)) {
++		if (val > 1)
++			return -EINVAL;
++		ts->clk_edge = val ? DVB_TS_CLK_EDGE_RISING :
++				     DVB_TS_CLK_EDGE_FALLING;
++	}
++
++	ts->clk_gapped = fwnode_property_read_bool(fwnode, "ts-clock-gapped");
++
++	ret = dvb_fwnode_ts_polarity(fwnode, "data-enable-active",
++				     &ts->valid_active_low);
++	if (!ret)
++		ret = dvb_fwnode_ts_polarity(fwnode, "ts-sync-active",
++					     &ts->sync_active_low);
++	if (!ret)
++		ret = dvb_fwnode_ts_polarity(fwnode, "ts-error-active",
++					     &ts->error_active_low);
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(dvb_fwnode_ts_endpoint_parse);
+diff --git a/include/media/dvb_fwnode.h b/include/media/dvb_fwnode.h
+new file mode 100644
+index 000000000000..ba0047dba106
+--- /dev/null
++++ b/include/media/dvb_fwnode.h
+@@ -0,0 +1,170 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * DVB frontends described by firmware nodes
++ */
++
++#ifndef _DVB_FWNODE_H_
++#define _DVB_FWNODE_H_
++
++#include <linux/fwnode.h>
++#include <linux/limits.h>
++#include <linux/list.h>
++#include <linux/types.h>
++
++struct device;
++struct dvb_frontend;
++struct dvb_fe_part;
++
++/**
++ * DOC: Frontends described by firmware nodes
++ *
++ * On boards described by device tree or software nodes, the chips of a DVB
++ * frontend are devices on their control bus, and the signal path between
++ * them is a firmware graph:
++ *
++ * - the TS output port of a demodulator is linked to a TS input of a TS
++ *   receiver, for example the demux of a SoC;
++ * - the signal input port of the demodulator is linked to the output port
++ *   of a tuner, whose input may in turn be linked to another part.
++ *
++ * Each chip driver registers a &struct dvb_fe_part with
++ * devm_dvb_fe_part_register(). The TS receiver driver calls
++ * devm_dvb_frontend_get() with its endpoint of a TS link. It gets the
++ * &struct dvb_frontend of the demodulator with the tuner and the other
++ * parts attached, ready for dvb_register_frontend().
++ *
++ * Port 0 (%DVB_FE_PORT_IN) is the signal input and port 1
++ * (%DVB_FE_PORT_OUT) the output of a part. Chips with several instances use
++ * other port numbers, given by their bindings.
++ */
++
++#define DVB_FE_PORT_IN		0
++#define DVB_FE_PORT_OUT		1
++#define DVB_FE_PORT_NONE	U32_MAX
++
++/**
++ * struct dvb_fe_part_ops - operations of a frontend part
++ * @get_frontend: demodulators: return the frontend provided on the output
++ *	port, or an ERR_PTR(). Called each time a TS receiver gets the
++ *	frontend. When the receiver is done, dvb_frontend_detach() is called
++ *	on the frontend.
++ * @attach: tuners, SEC and LNB controllers and other parts: hook into @fe,
++ *	for example fill fe->ops.tuner_ops and fe->tuner_priv.
++ * @detach: undo @attach before dvb_frontend_detach() is called. Parts whose
++ *	cleanup is done by the release callbacks they installed in the
++ *	frontend, such as drivers attached with dvb_attach(), leave it NULL.
++ *
++ * A demodulator implements @get_frontend, every other part @attach.
++ */
++struct dvb_fe_part_ops {
++	struct dvb_frontend *(*get_frontend)(struct dvb_fe_part *part);
++	int (*attach)(struct dvb_fe_part *part, struct dvb_frontend *fe);
++	void (*detach)(struct dvb_fe_part *part, struct dvb_frontend *fe);
++};
++
++/**
++ * struct dvb_fe_part - a chip, or one instance in a chip, of a DVB frontend
++ * @dev: device of the part; its firmware node holds the graph ports
++ * @ops: operations
++ * @in_port: port with the RF or IF signal input, or %DVB_FE_PORT_NONE
++ * @out_port: port with the output: TS for demodulators, IF or RF for the
++ *	other parts
++ */
++struct dvb_fe_part {
++	struct device *dev;
++	const struct dvb_fe_part_ops *ops;
++	u32 in_port;
++	u32 out_port;
++
++	/* private: */
++	struct list_head list;
++	bool busy;
++};
++
++/**
++ * devm_dvb_fe_part_register() - make a frontend part available
++ * @part: the part, usually embedded in the private data of the driver
++ *
++ * Register the part as the last step of the probe function: a TS receiver
++ * can use it as soon as it is registered. The part is unregistered when the
++ * driver of @part->dev is unbound.
++ *
++ * Return: 0 on success or a negative error code.
++ */
++int devm_dvb_fe_part_register(struct dvb_fe_part *part);
++
++/**
++ * devm_dvb_frontend_get() - get the frontend connected to a TS input
++ * @dev: device of the TS receiver
++ * @endpoint: endpoint of the receiver on the TS link
++ *
++ * Find the demodulator at the other end of the link and the parts connected
++ * to its input port, and to their input ports, attach those parts to the
++ * frontend of the demodulator and link @dev to their devices with managed
++ * device links: unbinding the driver of a part first unbinds the driver of
++ * @dev. The modules of the parts stay loaded while the frontend is used.
++ *
++ * The frontend must be unregistered with dvb_unregister_frontend() before
++ * the device resources of @dev are released, in the remove callback or by
++ * a device resource action added after this call. The release detaches the
++ * parts and calls dvb_frontend_detach().
++ *
++ * Device links added before a failure stay until the driver of @dev is
++ * unbound or its probe fails.
++ *
++ * Return: the frontend, or an ERR_PTR(): -ENODEV if the demodulator is
++ * disabled, -ENOLINK if @endpoint is not connected, -EPROBE_DEFER while a
++ * part is not registered, -EBUSY if a part is used for another TS input, or
++ * another negative error code.
++ */
++struct dvb_frontend *devm_dvb_frontend_get(struct device *dev,
++					   struct fwnode_handle *endpoint);
++
++/**
++ * enum dvb_ts_clk_edge - edge of the TS clock at which data is sampled
++ * @DVB_TS_CLK_EDGE_UNSPECIFIED: not given in the firmware node
++ * @DVB_TS_CLK_EDGE_RISING: data is sampled at the rising edge
++ * @DVB_TS_CLK_EDGE_FALLING: data is sampled at the falling edge
++ */
++enum dvb_ts_clk_edge {
++	DVB_TS_CLK_EDGE_UNSPECIFIED,
++	DVB_TS_CLK_EDGE_RISING,
++	DVB_TS_CLK_EDGE_FALLING,
++};
++
++/**
++ * struct dvb_ts_endpoint - one end of an MPEG-TS link
++ * @base: port and endpoint numbers
++ * @bus_width: 1 for a serial bus, 8 for a parallel bus ("bus-width")
++ * @data_shift: serial bus: data line carrying the stream, 0 to 7
++ *	("data-shift")
++ * @clk_edge: clock edge at which data is sampled ("pclk-sample")
++ * @clk_gapped: the clock only runs while data is valid ("ts-clock-gapped")
++ * @valid_active_low: VALID is active low ("data-enable-active" = 0)
++ * @sync_active_low: SYNC, the start of a packet, is active low
++ *	("ts-sync-active" = 0)
++ * @error_active_low: ERROR is active low ("ts-error-active" = 0)
++ */
++struct dvb_ts_endpoint {
++	struct fwnode_endpoint base;
++	unsigned int bus_width;
++	unsigned int data_shift;
++	enum dvb_ts_clk_edge clk_edge;
++	bool clk_gapped;
++	bool valid_active_low;
++	bool sync_active_low;
++	bool error_active_low;
++};
++
++/**
++ * dvb_fwnode_ts_endpoint_parse() - parse the TS bus properties of an endpoint
++ * @fwnode: the endpoint
++ * @ts: the parsed properties
++ *
++ * Return: 0 on success, -EINVAL if "bus-width" is missing or a property has
++ * an invalid value, or another negative error code.
++ */
++int dvb_fwnode_ts_endpoint_parse(struct fwnode_handle *fwnode,
++				 struct dvb_ts_endpoint *ts);
++
++#endif /* _DVB_FWNODE_H_ */
+-- 
+2.43.0
+

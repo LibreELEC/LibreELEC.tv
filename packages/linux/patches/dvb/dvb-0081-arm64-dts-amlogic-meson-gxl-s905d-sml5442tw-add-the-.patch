@@ -1,0 +1,132 @@
+From 239a3ce0463a93151d25b3adca41cecd7ac4dfaa Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:23:33 +0000
+Subject: [PATCH 81/81] arm64: dts: amlogic: meson-gxl-s905d-sml5442tw: add the
+ DVB frontend
+
+The SmartLabs SML-5442TW has an Availink AVL6762 DVB-T/T2/C demodulator
+on i2c_A, with a MaxLinear MxL608 tuner behind its I2C repeater. The
+demodulator sends a serial transport stream to TS1 (tsin_b on GPIOH)
+and is held in reset by GPIOZ_5. The tuner has a 16 MHz crystal and
+needs its crystal configuration left at the power-on default.
+
+Enable the demux and describe the frontend.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ .../dts/amlogic/meson-gxl-s905d-sml5442tw.dts | 79 +++++++++++++++++++
+ 1 file changed, 79 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-sml5442tw.dts b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-sml5442tw.dts
+index 5913e59ff294..c49bb7360c75 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-sml5442tw.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-sml5442tw.dts
+@@ -7,12 +7,19 @@
+ 
+ #include "meson-gxl-s905d.dtsi"
+ #include "meson-gx-p23x-q20x.dtsi"
++#include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/leds/common.h>
+ 
+ / {
+ 	compatible = "smartlabs,sml5442tw", "amlogic,s905d", "amlogic,meson-gxl";
+ 	model = "SmartLabs SML-5442TW";
+ 
++	xtal_mxl608: clock-16000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <16000000>;
++	};
++
+ 	leds {
+ 		compatible = "gpio-leds";
+ 
+@@ -46,6 +53,28 @@ led-red {
+ 	};
+ };
+ 
++/* TS1 (tsin_b on GPIOH), serial */
++&demux {
++	pinctrl-0 = <&tsin_b_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@1 {
++			reg = <1>;
++
++			demux_ts1: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <1>;
++				pclk-sample = <0>;
++			};
++		};
++	};
++};
++
+ &ethmac {
+ 	status = "okay";
+ 	phy-mode = "rmii";
+@@ -56,6 +85,56 @@ &i2c_A {
+ 	status = "okay";
+ 	pinctrl-0 = <&i2c_a_pins>;
+ 	pinctrl-names = "default";
++
++	demodulator@14 {
++		compatible = "availink,avl6762";
++		reg = <0x14>;
++		reset-gpios = <&gpio GPIOZ_5 GPIO_ACTIVE_LOW>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				demod_if: endpoint {
++					remote-endpoint = <&tuner_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts1>;
++					bus-width = <1>;
++				};
++			};
++		};
++	};
++
++	/* behind the I2C repeater of the demodulator */
++	tuner@60 {
++		compatible = "maxlinear,mxl608";
++		reg = <0x60>;
++		clocks = <&xtal_mxl608>;
++		maxlinear,xtal-cap = <12>;
++		maxlinear,keep-xtal-config;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				tuner_if: endpoint {
++					remote-endpoint = <&demod_if>;
++				};
++			};
++		};
++	};
+ };
+ 
+ &internal_phy {
+-- 
+2.43.0
+

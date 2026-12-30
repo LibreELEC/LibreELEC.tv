@@ -1,0 +1,165 @@
+From a2bb9c923008dceb715548a3fdca553cd8d5d3be Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:43:31 +0200
+Subject: [PATCH 29/81] media: tuners: mxl603: register as a DVB frontend part
+
+On boards described by device tree the frontend chips sit on an I2C bus,
+and the demodulator's TS output feeds a TS input of the SoC. Add an
+I2C driver for the "maxlinear,mxl603" compatible that registers the
+tuner as a dvb-core frontend part (include/media/dvb_fwnode.h), attaching
+to the frontend connected to its graph port 1, the IF output, through
+the legacy attach function and dvb_attach().
+
+The crystal is the device's clock, 16 or 24 MHz; maxlinear,xtal-cap,
+maxlinear,external-agc and maxlinear,invert-if set the board options,
+with 5 MHz IF. MEDIA_TUNER_MXL603 now depends on DVB_CORE.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ drivers/media/tuners/Kconfig  |   2 +-
+ drivers/media/tuners/mxl603.c | 108 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 109 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/tuners/Kconfig b/drivers/media/tuners/Kconfig
+index 215c2e8f45e4..e2e0905c7b15 100644
+--- a/drivers/media/tuners/Kconfig
++++ b/drivers/media/tuners/Kconfig
+@@ -162,7 +162,7 @@ config MEDIA_TUNER_MXL60X_COMMON
+ 
+ config MEDIA_TUNER_MXL603
+ 	tristate "MaxLinear MxL603 silicon tuner"
+-	depends on MEDIA_SUPPORT && I2C
++	depends on MEDIA_SUPPORT && I2C && DVB_CORE
+ 	select MEDIA_TUNER_MXL60X_COMMON
+ 	default m if !MEDIA_SUBDRV_AUTOSELECT
+ 	help
+diff --git a/drivers/media/tuners/mxl603.c b/drivers/media/tuners/mxl603.c
+index bbbe79e168a2..d04018d461e4 100644
+--- a/drivers/media/tuners/mxl603.c
++++ b/drivers/media/tuners/mxl603.c
+@@ -5,7 +5,13 @@
+  * Copyright (C) 2014 Sasa Savic <sasa.savic.sr@gmail.com>
+  */
+ 
++#include <linux/clk.h>
++#include <linux/i2c.h>
++#include <linux/mod_devicetable.h>
+ #include <linux/module.h>
++#include <linux/property.h>
++#include <media/dvb_frontend.h>
++#include <media/dvb_fwnode.h>
+ #include "mxl603.h"
+ #include "mxl60x_common.h"
+ 
+@@ -35,6 +41,108 @@ struct dvb_frontend *mxl603_attach(struct dvb_frontend *fe,
+ }
+ EXPORT_SYMBOL_GPL(mxl603_attach);
+ 
++/*
++ * Device-tree glue: the tuner as an I2C device that attaches to the frontend
++ * connected to its IF output (include/media/dvb_fwnode.h).
++ */
++struct mxl603_dt {
++	struct dvb_fe_part part;
++	struct mxl603_config cfg;
++	struct i2c_adapter *i2c;
++	u8 addr;
++};
++
++static int mxl603_dt_attach(struct dvb_fe_part *part, struct dvb_frontend *fe)
++{
++	struct mxl603_dt *dt = container_of(part, struct mxl603_dt, part);
++
++	return dvb_attach(mxl603_attach, fe, dt->i2c, dt->addr, &dt->cfg) ?
++	       0 : -ENODEV;
++}
++
++static const struct dvb_fe_part_ops mxl603_dt_part_ops = {
++	.attach = mxl603_dt_attach,
++};
++
++/* 5 MHz IF; xtal_cap, AGC and IF inversion of the WeTek Play 2 ATSC card */
++static const struct mxl603_config mxl603_dt_default_config = {
++	.if_freq_hz = MXL603_IF_5MHz,
++	.agc_type = MXL603_AGC_SELF,
++	.xtal_cap = 31,
++	.gain_level = 11,
++	.if_out_gain_level = 11,
++	.agc_set_point = 66,
++	.clk_out_enable = 1,
++	.single_supply_3_3V = 1,
++};
++
++static int mxl603_dt_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct mxl603_dt *dt;
++	struct clk *xtal;
++	u32 val;
++
++	dt = devm_kzalloc(dev, sizeof(*dt), GFP_KERNEL);
++	if (!dt)
++		return -ENOMEM;
++
++	dt->cfg = mxl603_dt_default_config;
++	dt->addr = client->addr;
++	dt->i2c = client->adapter;
++
++	xtal = devm_clk_get_enabled(dev, NULL);
++	if (IS_ERR(xtal))
++		return dev_err_probe(dev, PTR_ERR(xtal),
++				     "failed to get crystal clock\n");
++
++	switch (clk_get_rate(xtal)) {
++	case 16000000:
++		dt->cfg.xtal_freq_hz = MXL603_XTAL_16MHz;
++		break;
++	case 24000000:
++		dt->cfg.xtal_freq_hz = MXL603_XTAL_24MHz;
++		break;
++	default:
++		return dev_err_probe(dev, -EINVAL,
++				     "unsupported crystal frequency %lu Hz\n",
++				     clk_get_rate(xtal));
++	}
++
++	if (!device_property_read_u32(dev, "maxlinear,xtal-cap", &val)) {
++		if (val > 31)
++			return dev_err_probe(dev, -EINVAL,
++					     "invalid maxlinear,xtal-cap %u\n",
++					     val);
++		dt->cfg.xtal_cap = val;
++	}
++	if (device_property_read_bool(dev, "maxlinear,external-agc"))
++		dt->cfg.agc_type = MXL603_AGC_EXTERNAL;
++	dt->cfg.invert_if = device_property_read_bool(dev, "maxlinear,invert-if");
++
++	dt->part.dev = dev;
++	dt->part.ops = &mxl603_dt_part_ops;
++	dt->part.in_port = DVB_FE_PORT_NONE;
++	dt->part.out_port = DVB_FE_PORT_OUT;
++
++	return devm_dvb_fe_part_register(&dt->part);
++}
++
++static const struct of_device_id mxl603_of_match[] = {
++	{ .compatible = "maxlinear,mxl603" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, mxl603_of_match);
++
++static struct i2c_driver mxl603_dt_driver = {
++	.driver = {
++		.name = "mxl603",
++		.of_match_table = mxl603_of_match,
++	},
++	.probe = mxl603_dt_probe,
++};
++module_i2c_driver(mxl603_dt_driver);
++
+ MODULE_DESCRIPTION("MaxLinear MxL603 Tuner Driver");
+ MODULE_AUTHOR("Sasa Savic <sasa.savic.sr@gmail.com>");
+ MODULE_LICENSE("GPL");
+-- 
+2.43.0
+

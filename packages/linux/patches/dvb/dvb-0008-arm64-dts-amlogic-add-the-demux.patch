@@ -1,0 +1,319 @@
+From 259021053475b5ec07dee8e57dec41f14808e9ba Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 23:10:47 +0200
+Subject: [PATCH 08/81] arm64: dts: amlogic: add the demux
+
+Add the transport stream demultiplexer, disabled, to meson-g12-common.dtsi
+for G12A, G12B and SM1, and to meson-gx.dtsi for GXBB, GXL and GXM with
+its clocks and resets in meson-gxbb.dtsi and meson-gxl.dtsi.
+
+Add the pin groups of the TS inputs:
+- G12: tsin_a serial on GPIOX, tsin_b serial on GPIOX or GPIOZ, tsin_b
+  parallel on GPIOZ, and tsin_ao_a serial on GPIOAO.
+- GXBB: tsin_a serial or parallel on GPIOY, tsin_b serial on GPIOX.
+- GXL: tsin_a serial or parallel on GPIODV, tsin_b serial on GPIOH or
+  GPIOZ.
+
+The parallel groups leave out the FAIL signal, which has its own group,
+because boards use that pin for other purposes.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ .../boot/dts/amlogic/meson-g12-common.dtsi    | 90 +++++++++++++++++++
+ arch/arm64/boot/dts/amlogic/meson-gx.dtsi     | 12 +++
+ arch/arm64/boot/dts/amlogic/meson-gxbb.dtsi   | 49 ++++++++++
+ arch/arm64/boot/dts/amlogic/meson-gxl.dtsi    | 66 ++++++++++++++
+ 4 files changed, 217 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
+index 3135566df880..a2a347c5a640 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-g12-common.dtsi
+@@ -1507,6 +1507,66 @@ mux {
+ 						};
+ 					};
+ 
++					tsin_a_pins: tsin-a {
++						mux {
++							groups = "tsin_a_clk",
++								 "tsin_a_sop",
++								 "tsin_a_valid",
++								 "tsin_a_din0";
++							function = "tsin_a";
++							bias-disable;
++						};
++					};
++
++					tsin_b_x_pins: tsin-b-x {
++						mux {
++							groups = "tsin_b_clk_x",
++								 "tsin_b_sop_x",
++								 "tsin_b_valid_x",
++								 "tsin_b_din0_x";
++							function = "tsin_b";
++							bias-disable;
++						};
++					};
++
++					tsin_b_z_pins: tsin-b-z {
++						mux {
++							groups = "tsin_b_clk_z",
++								 "tsin_b_sop_z",
++								 "tsin_b_valid_z",
++								 "tsin_b_din0_z";
++							function = "tsin_b";
++							bias-disable;
++						};
++					};
++
++					/* without FAIL on GPIOZ_6, see tsin_b_fail_pins */
++					tsin_b_z_parallel_pins: tsin-b-z-parallel {
++						mux {
++							groups = "tsin_b_clk_z",
++								 "tsin_b_sop_z",
++								 "tsin_b_valid_z",
++								 "tsin_b_din0_z",
++								 "tsin_b_din1",
++								 "tsin_b_din2",
++								 "tsin_b_din3",
++								 "tsin_b_din4",
++								 "tsin_b_din5",
++								 "tsin_b_din6",
++								 "tsin_b_din7";
++							function = "tsin_b";
++							bias-disable;
++						};
++					};
++
++					tsin_b_fail_pins: tsin-b-fail {
++						mux {
++							groups = "tsin_b_fail";
++							function = "tsin_b";
++							bias-disable;
++						};
++					};
++
+ 					uart_a_pins: uart-a {
+ 						mux {
+ 							groups = "uart_a_tx",
+@@ -1922,6 +1982,17 @@ mux {
+ 					};
+ 				};
+ 
++				tsin_ao_a_pins: tsin-ao-a {
++					mux {
++						groups = "tsin_ao_aclk",
++							 "tsin_ao_asop",
++							 "tsin_ao_a_valid",
++							 "tsin_ao_adin0";
++						function = "tsin_ao_a";
++						bias-disable;
++					};
++				};
++
+ 				uart_ao_a_pins: uart-ao-a {
+ 					mux {
+ 						groups = "uart_ao_a_tx",
+@@ -2227,6 +2298,25 @@ reset: reset-controller@1004 {
+ 				#reset-cells = <1>;
+ 			};
+ 
++			demux: demux@6000 {
++				compatible = "amlogic,meson-g12a-demux";
++				reg = <0x0 0x6000 0x0 0x400>,
++				      <0x0 0xa000 0x0 0x10>,
++				      <0x0 0x9000 0x0 0x10>;
++				reg-names = "stb", "asyncfifo0", "asyncfifo1";
++				interrupts = <GIC_SPI 19 IRQ_TYPE_EDGE_RISING>,
++					     <GIC_SPI 25 IRQ_TYPE_EDGE_RISING>;
++				interrupt-names = "asyncfifo0", "asyncfifo1";
++				clocks = <&clkc CLKID_DEMUX>,
++					 <&clkc CLKID_AHB_ARB0>;
++				clock-names = "demux", "ahb_arb0";
++				resets = <&reset RESET_DEMUX>,
++					 <&reset RESET_ASYNC0>,
++					 <&reset RESET_ASYNC1>;
++				reset-names = "demux", "asyncfifo0", "asyncfifo1";
++				status = "disabled";
++			};
++
+ 			gpio_intc: interrupt-controller@f080 {
+ 				compatible = "amlogic,meson-g12a-gpio-intc",
+ 					     "amlogic,meson-gpio-intc";
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gx.dtsi b/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
+index c1d8e81d95cb..dd7b38439c44 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gx.dtsi
+@@ -331,6 +331,18 @@ aiu: audio-controller@5400 {
+ 				status = "disabled";
+ 			};
+ 
++			demux: demux@5800 {
++				compatible = "amlogic,meson-gxbb-demux";
++				reg = <0x0 0x5800 0x0 0x400>,
++				      <0x0 0x8c40 0x0 0x10>,
++				      <0x0 0x8c50 0x0 0x10>;
++				reg-names = "stb", "asyncfifo0", "asyncfifo1";
++				interrupts = <GIC_SPI 19 IRQ_TYPE_EDGE_RISING>,
++					     <GIC_SPI 25 IRQ_TYPE_EDGE_RISING>;
++				interrupt-names = "asyncfifo0", "asyncfifo1";
++				status = "disabled";
++			};
++
+ 			uart_A: serial@84c0 {
+ 				compatible = "amlogic,meson-gx-uart";
+ 				reg = <0x0 0x84c0 0x0 0x18>;
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxbb.dtsi b/arch/arm64/boot/dts/amlogic/meson-gxbb.dtsi
+index 5c2fe9dc4f80..338213224bbe 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxbb.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gxbb.dtsi
+@@ -287,6 +287,17 @@ &clkc_AO {
+ 	clock-names = "xtal", "mpeg-clk";
+ };
+ 
++&demux {
++	clocks = <&clkc CLKID_DEMUX>,
++		 <&clkc CLKID_ASYNC_FIFO>,
++		 <&clkc CLKID_AHB_ARB0>;
++	clock-names = "demux", "asyncfifo", "ahb_arb0";
++	resets = <&reset RESET_DEMUX>,
++		 <&reset RESET_PERIPHS_ASYNC_0>,
++		 <&reset RESET_PERIPHS_ASYNC_1>;
++	reset-names = "demux", "asyncfifo0", "asyncfifo1";
++};
++
+ &efuse {
+ 	clocks = <&clkc CLKID_EFUSE>;
+ };
+@@ -569,6 +580,44 @@ mux {
+ 			};
+ 		};
+ 
++		tsin_a_pins: tsin_a {
++			mux {
++				groups = "tsin_a_clk",
++				       "tsin_a_sop",
++				       "tsin_a_d_valid",
++				       "tsin_a_d0";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_a_parallel_pins: tsin_a_parallel {
++			mux {
++				groups = "tsin_a_clk",
++				       "tsin_a_sop",
++				       "tsin_a_d_valid",
++				       "tsin_a_d0",
++				       "tsin_a_dp";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_a_fail_pins: tsin_a_fail {
++			mux {
++				groups = "tsin_a_fail";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_b_pins: tsin_b {
++			mux {
++				groups = "tsin_b_clk",
++				       "tsin_b_sop",
++				       "tsin_b_d_valid",
++				       "tsin_b_d0";
++				function = "tsin_b";
++			};
++		};
++
+ 		i2c_a_pins: i2c_a {
+ 			mux {
+ 				groups = "i2c_sck_a",
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi b/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
+index f257fe3860f7..151b77bc3c2a 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
+@@ -124,6 +124,17 @@ usb2_phy1: phy@78020 {
+ 	};
+ };
+ 
++&demux {
++	clocks = <&clkc CLKID_DEMUX>,
++		 <&clkc CLKID_ASYNC_FIFO>,
++		 <&clkc CLKID_AHB_ARB0>;
++	clock-names = "demux", "asyncfifo", "ahb_arb0";
++	resets = <&reset RESET_DEMUX>,
++		 <&reset RESET_PERIPHS_ASYNC_0>,
++		 <&reset RESET_PERIPHS_ASYNC_1>;
++	reset-names = "demux", "asyncfifo0", "asyncfifo1";
++};
++
+ &efuse {
+ 	clocks = <&clkc CLKID_EFUSE>;
+ };
+@@ -571,6 +582,61 @@ mux {
+ 			};
+ 		};
+ 
++		tsin_a_pins: tsin_a {
++			mux {
++				groups = "tsin_a_clk",
++				       "tsin_a_sop",
++				       "tsin_a_d_valid",
++				       "tsin_a_d0";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_a_parallel_pins: tsin_a_parallel {
++			mux {
++				groups = "tsin_a_clk",
++				       "tsin_a_sop",
++				       "tsin_a_d_valid",
++				       "tsin_a_d0",
++				       "tsin_a_dp";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_a_fail_pins: tsin_a_fail {
++			mux {
++				groups = "tsin_a_fail";
++				function = "tsin_a";
++			};
++		};
++
++		tsin_b_pins: tsin_b {
++			mux {
++				groups = "tsin_b_clk",
++				       "tsin_b_sop",
++				       "tsin_b_d_valid",
++				       "tsin_b_d0";
++				function = "tsin_b";
++			};
++		};
++
++		tsin_b_z_pins: tsin_b_z {
++			mux {
++				groups = "tsin_b_clk_z3",
++				       "tsin_b_sop_z1",
++				       "tsin_b_d_valid_z0",
++				       "tsin_b_d0_z2";
++				function = "tsin_b";
++			};
++		};
++
++		tsin_b_z_fail_pins: tsin_b_z_fail {
++			mux {
++				groups = "tsin_b_fail_z4";
++				function = "tsin_b";
++			};
++		};
++
+ 		i2c_a_pins: i2c_a {
+ 			mux {
+ 				groups = "i2c_sck_a",
+-- 
+2.43.0
+

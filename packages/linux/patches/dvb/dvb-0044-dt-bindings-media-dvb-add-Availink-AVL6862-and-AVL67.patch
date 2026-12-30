@@ -1,0 +1,135 @@
+From 61f74d9da0062fb4177caea34ac17125d6097cd5 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:18:06 +0000
+Subject: [PATCH 44/81] dt-bindings: media: dvb: add Availink AVL6862 and
+ AVL6762
+
+Add a binding for the Availink AVL6862 and AVL6762 demodulators. Boards
+describe it as an I2C device whose TS output port is linked by a
+firmware graph to a TS input of the SoC, and whose IF input port is
+linked to a tuner.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ .../bindings/media/dvb/availink,avl6862.yaml  | 109 ++++++++++++++++++
+ 1 file changed, 109 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/media/dvb/availink,avl6862.yaml
+
+diff --git a/Documentation/devicetree/bindings/media/dvb/availink,avl6862.yaml b/Documentation/devicetree/bindings/media/dvb/availink,avl6862.yaml
+new file mode 100644
+index 000000000000..1b2227421dbc
+--- /dev/null
++++ b/Documentation/devicetree/bindings/media/dvb/availink,avl6862.yaml
+@@ -0,0 +1,109 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/media/dvb/availink,avl6862.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Availink AVL6862 and AVL6762 demodulators
++
++maintainers:
++  - Christian Hewitt <christianshewitt@gmail.com>
++
++description:
++  The AVL6862 demodulates DVB-T/T2/C and DVB-S/S2 signals, the AVL6762
++  DVB-T/T2/C signals only, and they send the stream on an MPEG transport stream
++  (TS) bus. A tuner on the signal input is reached through the I2C repeater of
++  the demodulator.
++
++properties:
++  compatible:
++    enum:
++      - availink,avl6762
++      - availink,avl6862
++
++  reg:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++
++  vdd-supply: true
++
++  ports:
++    $ref: /schemas/graph.yaml#/properties/ports
++
++    properties:
++      port@0:
++        $ref: /schemas/graph.yaml#/properties/port
++        description:
++          IF input, linked to the output of a tuner.
++
++      port@1:
++        $ref: /schemas/graph.yaml#/$defs/port-base
++        unevaluatedProperties: false
++        description: TS output.
++
++        properties:
++          endpoint:
++            $ref: /schemas/media/video-interfaces.yaml#
++            unevaluatedProperties: false
++
++            properties:
++              bus-width:
++                enum: [1, 8]
++                description: 1 for a serial TS bus, 8 for a parallel bus.
++
++              data-shift:
++                const: 0
++                description: Serial bus only; the driver puts the stream on D0.
++
++            required:
++              - bus-width
++
++    required:
++      - port@1
++
++required:
++  - compatible
++  - reg
++  - ports
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++
++    i2c {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        demodulator@14 {
++            compatible = "availink,avl6862";
++            reg = <0x14>;
++            reset-gpios = <&gpio 13 GPIO_ACTIVE_LOW>;
++
++            ports {
++                #address-cells = <1>;
++                #size-cells = <0>;
++
++                port@0 {
++                    reg = <0>;
++
++                    endpoint {
++                        remote-endpoint = <&tuner_if>;
++                    };
++                };
++
++                port@1 {
++                    reg = <1>;
++
++                    endpoint {
++                        remote-endpoint = <&demux_ts>;
++                        bus-width = <8>;
++                    };
++                };
++            };
++        };
++    };
++...
+-- 
+2.43.0
+

@@ -1,0 +1,38 @@
+From e1e40721895fae17aab316b8a32ea2d95ff0aa39 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:21:21 +0000
+Subject: [PATCH 58/81] fixup! media: dvb-frontends: add Sony CXD2837 frontend
+ driver
+
+backwardsCompatible is set in ConfigureTS() but never read. Remove it to
+fix a -Wunused-but-set-variable warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/dvb-frontends/cxd2837.c | 3 ---
+ 1 file changed, 3 deletions(-)
+
+diff --git a/drivers/media/dvb-frontends/cxd2837.c b/drivers/media/dvb-frontends/cxd2837.c
+index cfe17b91b4c6..e179e3da50c2 100644
+--- a/drivers/media/dvb-frontends/cxd2837.c
++++ b/drivers/media/dvb-frontends/cxd2837.c
+@@ -397,7 +397,6 @@ static int ConfigureTS(struct cxd_state *state,
+ 	u8 serialTs;
+     u8 tsRateCtrlOff;
+     u8 tsInOff;
+-    u8 backwardsCompatible = 0;
+ 	struct ts_clk tsClk;
+ 
+ 	struct ts_clk sTsClk[2][6] = {
+@@ -436,8 +435,6 @@ static int ConfigureTS(struct cxd_state *state,
+ 		goto error;
+ 	}
+ 	if ((tsRateCtrlOff & 0x01) && (tsInOff & 0x01)) {
+-        backwardsCompatible = 1;
+-
+         if (serialTs & 0x80)
+             tsClk = bsTsClk[state->ContinuousClock];
+         else
+-- 
+2.43.0
+

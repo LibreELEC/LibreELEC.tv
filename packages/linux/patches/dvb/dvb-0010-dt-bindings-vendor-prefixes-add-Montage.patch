@@ -1,0 +1,29 @@
+From 47e3e7328df720001a9d31c73830bd2f47a920e2 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:10:54 +0000
+Subject: [PATCH 10/81] dt-bindings: vendor-prefixes: add Montage
+
+Add Montage Technology Co., Ltd. to the list of vendors with a prefix based on their domain
+name: https://www.montage-tech.com
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index 2c140e2c7c81..a174113c6de2 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -1136,6 +1136,8 @@ patternProperties:
+     description: Mobileye Vision Technologies Ltd.
+   "^modtronix,.*":
+     description: Modtronix Engineering
++  "^montage,.*":
++    description: Montage Technology Co., Ltd.
+   "^moortec,.*":
+     description: Moortec Semiconductor Ltd.
+   "^mosaixtech,.*":
+-- 
+2.43.0
+

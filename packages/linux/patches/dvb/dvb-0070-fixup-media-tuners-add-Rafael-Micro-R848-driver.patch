@@ -1,0 +1,90 @@
+From 0aea3e047fd0884e66eeb7042fa66df29b5233d6 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:21:08 +0000
+Subject: [PATCH 70/81] fixup! media: tuners: add Rafael Micro R848 driver
+
+R848_IMR_Cal_Type in R848_Cal_Prepare() and u1TFCalNum in R848_SetTF()
+are set but never read. Remove them to fix -Wunused-but-set-variable
+warnings.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/r848.c | 9 ---------
+ 1 file changed, 9 deletions(-)
+
+diff --git a/drivers/media/tuners/r848.c b/drivers/media/tuners/r848.c
+index b3119bd12c3d..e32bc92af9ab 100644
+--- a/drivers/media/tuners/r848.c
++++ b/drivers/media/tuners/r848.c
+@@ -260,7 +260,6 @@ static R848_ErrCode R848_Cal_Prepare(struct r848_priv *priv, u8 u1CalFlag)
+ {
+ 	R848_Cal_Info_Type Cal_Info;
+ 	// I2C_LEN_TYPE R848_I2C_Len;
+-	u8 R848_IMR_Cal_Type = R848_IMR_CAL;
+ 	int ret;
+ 
+ 	switch (u1CalFlag) {
+@@ -277,7 +276,6 @@ static R848_ErrCode R848_Cal_Prepare(struct r848_priv *priv, u8 u1CalFlag)
+ 		Cal_Info.MIXER_BUFFER_GAIN = 0x10; //manual min(0) - R848:R34[4:0]
+ 		Cal_Info.LNA_GAIN = 0x9F; 	// manual: max - R848:R13[7:0]
+ 		//Cal_Info.LNA_GAIN = 0x80;
+-		R848_IMR_Cal_Type = R848_IMR_CAL;
+ 		break;
+ 	case R848_IMR_LNA_CAL:
+ 		Cal_Info.FILTER_6DB = 0x08;	// +6dB
+@@ -291,7 +289,6 @@ static R848_ErrCode R848_Cal_Prepare(struct r848_priv *priv, u8 u1CalFlag)
+ 		Cal_Info.MIXER_BUFFER_GAIN = 0x10; //manual min(0)
+ 		Cal_Info.LNA_GAIN = 0x9F;	// manual: max
+ 		//Cal_Info.LNA_GAIN = 0x80;
+-		R848_IMR_Cal_Type = R848_IMR_LNA_CAL;
+ 		break;
+ 	case R848_TF_CAL: // TBD
+ 		Cal_Info.FILTER_6DB = 0x08;	// +6dB
+@@ -330,7 +327,6 @@ static R848_ErrCode R848_Cal_Prepare(struct r848_priv *priv, u8 u1CalFlag)
+ 		Cal_Info.MIXER_AMP_GAIN = 0x08; // manual +8 - R848:R15[4:0]
+ 		Cal_Info.MIXER_BUFFER_GAIN = 0x10; // manual min(0) - R848:R34[4:0]
+ 		Cal_Info.LNA_GAIN = 0x9F;	// manual: max - R848:R13[7:0]
+-		R848_IMR_Cal_Type = R848_LPF_CAL;
+ 		break;
+ 	case R848_LPF_LNA_CAL:
+ 		Cal_Info.FILTER_6DB = 0x08;	// +6dB
+@@ -1882,12 +1878,10 @@ static R848_ErrCode R848_SetTF(struct r848_priv *priv, u32 u4FreqKHz, u8 u1TfTyp
+ 	u8 u1TF_Set_Result1 = 0;
+ 	u8 u1TF_Set_Result2 = 0;
+ 	u8 u1TF_tmp1, u1TF_tmp2;
+-	u8 u1TFCalNum = R848_TF_HIGH_NUM;
+ 	u8 R848_TF = 0;
+ 
+ 	if (u4FreqKHz < R848_LNA_LOW_LOWEST[R848_TF_BEAD]) //Ultra Low
+ 	{
+-		u1TFCalNum = R848_TF_LOWEST_NUM;
+ 		while ((u4FreqKHz <
+ 			R848_TF_Freq_Lowest[u1TfType][u1FreqCount]) &&
+ 		       (u1FreqCount < R848_TF_LOWEST_NUM)) {
+@@ -1925,7 +1919,6 @@ static R848_ErrCode R848_SetTF(struct r848_priv *priv, u32 u4FreqKHz, u8 u1TfTyp
+ 	} else if ((u4FreqKHz >= R848_LNA_LOW_LOWEST[R848_TF_BEAD]) &&
+ 		   (u4FreqKHz < R848_LNA_MID_LOW[R848_TF_BEAD])) //Low
+ 	{
+-		u1TFCalNum = R848_TF_LOW_NUM;
+ 		while ((u4FreqKHz < R848_TF_Freq_Low[u1TfType][u1FreqCount]) &&
+ 		       (u1FreqCount < R848_TF_LOW_NUM)) {
+ 			u1FreqCount++;
+@@ -1961,7 +1954,6 @@ static R848_ErrCode R848_SetTF(struct r848_priv *priv, u32 u4FreqKHz, u8 u1TfTyp
+ 	} else if ((u4FreqKHz >= R848_LNA_MID_LOW[R848_TF_BEAD]) &&
+ 		   (u4FreqKHz < R848_LNA_HIGH_MID[R848_TF_BEAD])) //Mid
+ 	{
+-		u1TFCalNum = R848_TF_MID_NUM;
+ 		while ((u4FreqKHz < R848_TF_Freq_Mid[u1TfType][u1FreqCount]) &&
+ 		       (u1FreqCount < R848_TF_MID_NUM)) {
+ 			u1FreqCount++;
+@@ -1987,7 +1979,6 @@ static R848_ErrCode R848_SetTF(struct r848_priv *priv, u32 u4FreqKHz, u8 u1TfTyp
+ 		}
+ 	} else //HIGH
+ 	{
+-		u1TFCalNum = R848_TF_HIGH_NUM;
+ 		while ((u4FreqKHz < R848_TF_Freq_High[u1TfType][u1FreqCount]) &&
+ 		       (u1FreqCount < R848_TF_HIGH_NUM)) {
+ 			u1FreqCount++;
+-- 
+2.43.0
+

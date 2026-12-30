@@ -1,0 +1,29 @@
+From 0be678a15f6759b8fe2e56eafd2e29bd1e2a942e Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:17:56 +0000
+Subject: [PATCH 31/81] media: tuners: mxl60x: add the MxL608 to the
+ device-tree glue
+
+Match the "maxlinear,mxl608" compatible, so boards can describe an
+MxL608 tuner as a DVB frontend part like the MxL603.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/mxl60x_common.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/media/tuners/mxl60x_common.c b/drivers/media/tuners/mxl60x_common.c
+index ce3338c93e5e..aa24ce613d2f 100644
+--- a/drivers/media/tuners/mxl60x_common.c
++++ b/drivers/media/tuners/mxl60x_common.c
+@@ -1171,6 +1171,7 @@ static int mxl60x_dt_probe(struct i2c_client *client)
+ 
+ static const struct of_device_id mxl60x_of_match[] = {
+ 	{ .compatible = "maxlinear,mxl603", .data = (void *)MXL60X_603 },
++	{ .compatible = "maxlinear,mxl608", .data = (void *)MXL60X_608 },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, mxl60x_of_match);
+-- 
+2.43.0
+

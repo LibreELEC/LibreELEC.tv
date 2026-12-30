@@ -1,0 +1,62 @@
+From 71ba526e93e1f20c9a08be7c8f5ab83e25121137 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:59:36 +0200
+Subject: [PATCH 75/81] arm64: dts: amlogic: add GTMedia GTT-2
+
+Add the device tree of the GTMedia GTT-2, an S905D (GXL) set-top box
+based on the P23x/Q20x boards.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ arch/arm64/boot/dts/amlogic/Makefile          |  1 +
+ .../amlogic/meson-gxl-s905d-gtmedia-gtt2.dts  | 26 +++++++++++++++++++
+ 2 files changed, 27 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
+
+diff --git a/arch/arm64/boot/dts/amlogic/Makefile b/arch/arm64/boot/dts/amlogic/Makefile
+index dfab74c5a677..d14edefda8b1 100644
+--- a/arch/arm64/boot/dts/amlogic/Makefile
++++ b/arch/arm64/boot/dts/amlogic/Makefile
+@@ -54,6 +54,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-play2.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805x-libretech-ac.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805x-p241.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805y-xiaomi-aquaman.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905d-gtmedia-gtt2.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905d-libretech-pc.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905d-mecool-kii-pro.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905d-p230.dtb
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
+new file mode 100644
+index 000000000000..f370040d7701
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
+@@ -0,0 +1,26 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright (c) 2026 Marek Czerski <m.czerski@ap-tech.pl>
++ */
++
++/dts-v1/;
++
++#include "meson-gxl-s905d.dtsi"
++#include "meson-gx-p23x-q20x.dtsi"
++
++/ {
++	compatible = "gtmedia,gtt2", "amlogic,s905d", "amlogic,meson-gxl";
++	model = "GTMedia GTT-2";
++};
++
++/* P231 has only internal PHY port */
++&ethmac {
++	phy-mode = "rmii";
++	phy-handle = <&internal_phy>;
++};
++
++&sd_emmc_a {
++	sdio: wifi@1 {
++		reg = <1>;
++	};
++};
+-- 
+2.43.0
+

@@ -1,0 +1,39 @@
+From 9f4e1a7a46bb8792ad66b7de1d9782abb3763dee Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:22:43 +0000
+Subject: [PATCH 54/81] fixup! media: tuners: add Rafael Micro R912 driver
+
+R912_SetXtalIntCap() is only called when R912_SHARE_XTAL_OUT is set,
+which r912.h leaves off. Build it under the same condition and make it
+static, which fixes a -Wmissing-prototypes warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/r912.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/tuners/r912.c b/drivers/media/tuners/r912.c
+index a0a204101d0b..6462407bf2ae 100644
+--- a/drivers/media/tuners/r912.c
++++ b/drivers/media/tuners/r912.c
+@@ -5238,7 +5238,8 @@ R912_ErrCode R912_RfGainMode(struct r912_priv *priv, R912_RF_Gain_TYPE R912_RfGa
+ //   Xtal_cap_load*2 = IC_Internal_cap + External_cap
+ //   (default is for Xtal 16pF load)
+ //--------------------------------------------------------------------//
+-R912_ErrCode R912_SetXtalIntCap(struct r912_priv *priv, R912_Xtal_Cap_TYPE R912_XtalCapType)
++#if(R912_SHARE_XTAL_OUT==R912_TRUE)
++static R912_ErrCode R912_SetXtalIntCap(struct r912_priv *priv, R912_Xtal_Cap_TYPE R912_XtalCapType)
+ {
+ 	 //Set internal Xtal cap 
+ 	if(R912_XtalCapType==XTAL_CAP_LARGE)  //for Xtal CL >16pF
+@@ -5253,6 +5254,7 @@ R912_ErrCode R912_SetXtalIntCap(struct r912_priv *priv, R912_Xtal_Cap_TYPE R912_
+ 
+ 	return RT_Success;
+ }
++#endif
+ 
+ //-------------------------------------------------------------------------------------------
+ 
+-- 
+2.43.0
+

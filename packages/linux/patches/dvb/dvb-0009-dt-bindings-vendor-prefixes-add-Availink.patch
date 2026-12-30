@@ -1,0 +1,29 @@
+From a6900d6a4e09c59ef2d08971d4f6f7d63b46308c Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:10:54 +0000
+Subject: [PATCH 09/81] dt-bindings: vendor-prefixes: add Availink
+
+Add Availink, Inc. to the list of vendors with a prefix based on their domain
+name: https://www.availink.com
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index 5471a06f93f1..2c140e2c7c81 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -213,6 +213,8 @@ patternProperties:
+     description: Auvidea GmbH
+   "^avago,.*":
+     description: Avago Technologies
++  "^availink,.*":
++    description: Availink, Inc.
+   "^avia,.*":
+     description: avia semiconductor
+   "^avic,.*":
+-- 
+2.43.0
+

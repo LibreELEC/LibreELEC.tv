@@ -1,0 +1,38 @@
+From b886b3253f51cf2ac412d03ea3480f1f6da2d17b Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:23:09 +0000
+Subject: [PATCH 73/81] dt-bindings: arm: amlogic: add GTMedia GTT-2 and
+ GTCombo
+
+Add the GTMedia GTT-2, an S905D set-top box with a DVB-T/T2/C tuner, and
+the GTMedia GTCombo, an S905X3 set-top box with DVB-S/S2/S2X and
+DVB-T/T2/C tuners.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ Documentation/devicetree/bindings/arm/amlogic.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/arm/amlogic.yaml b/Documentation/devicetree/bindings/arm/amlogic.yaml
+index 9f73a0054fb2..67923a54987b 100644
+--- a/Documentation/devicetree/bindings/arm/amlogic.yaml
++++ b/Documentation/devicetree/bindings/arm/amlogic.yaml
+@@ -108,6 +108,7 @@ properties:
+           - enum:
+               - amlogic,p230
+               - amlogic,p231
++              - gtmedia,gtt2
+               - libretech,aml-s905d-pc
+               - osmc,vero4k-plus
+               - phicomm,n1
+@@ -207,6 +208,7 @@ properties:
+               - bananapi,bpi-m5
+               - cyx,a95xf3-air
+               - cyx,a95xf3-air-gbit
++              - gtmedia,gtcombo
+               - hardkernel,odroid-c4
+               - hardkernel,odroid-hc4
+               - haochuangyi,h96-max
+-- 
+2.43.0
+

@@ -1,0 +1,40 @@
+From 256d2732a41311ede0047772ad9dbec25f21d6dd Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:21:22 +0000
+Subject: [PATCH 59/81] fixup! media: dvb-frontends: add Sony CXD2837 frontend
+ driver
+
+read_ber() and read_ucblocks() store the result of the per-system
+helpers in ret but always return 0. Return it, so a failed register read
+is reported. This also fixes -Wunused-but-set-variable warnings.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/dvb-frontends/cxd2837.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/dvb-frontends/cxd2837.c b/drivers/media/dvb-frontends/cxd2837.c
+index e179e3da50c2..3077961682e5 100644
+--- a/drivers/media/dvb-frontends/cxd2837.c
++++ b/drivers/media/dvb-frontends/cxd2837.c
+@@ -1176,7 +1176,7 @@ static int read_ber(struct dvb_frontend *fe, u32 *ber)
+ 		break;
+ 	}
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static u32 sony_math_log10(u32 x)
+@@ -1422,7 +1422,7 @@ static int read_ucblocks(struct dvb_frontend *fe, u32 *ucblocks)
+ 		break;
+ 	}
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static int get_fe_t(struct cxd_state *state)
+-- 
+2.43.0
+

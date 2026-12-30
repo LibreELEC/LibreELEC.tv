@@ -1,0 +1,29 @@
+From 8b553329c2adca9513c8cd44b04d9a71ef7e8ec7 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:20:30 +0000
+Subject: [PATCH 42/81] fixup! media: tuners: add m88tc6800 driver
+
+m88tc6800_write_data() is only used in m88tc6800_core.c. Make it static
+to fix a -Wmissing-prototypes warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/m88tc6800_core.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/tuners/m88tc6800_core.c b/drivers/media/tuners/m88tc6800_core.c
+index 44f03575c7bd..4097bcb73557 100644
+--- a/drivers/media/tuners/m88tc6800_core.c
++++ b/drivers/media/tuners/m88tc6800_core.c
+@@ -82,7 +82,7 @@ int m88tc6800_write_reg(struct m88tc6800_priv *priv, u8 reg, u8 val)
+ 	return ret;
+ }
+ 
+-int m88tc6800_write_data(struct m88tc6800_priv *priv, u8 *data, size_t len)
++static int m88tc6800_write_data(struct m88tc6800_priv *priv, u8 *data, size_t len)
+ {
+ 	struct i2c_msg msg = { .addr = priv->config.addr, .flags = 0,
+ 			       .buf = data, .len = len };
+-- 
+2.43.0
+

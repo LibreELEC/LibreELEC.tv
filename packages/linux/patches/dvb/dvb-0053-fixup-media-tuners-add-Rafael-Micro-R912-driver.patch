@@ -1,0 +1,83 @@
+From 52cf959cfb5a2635ea2491ecc2db1596a21092cb Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:22:43 +0000
+Subject: [PATCH 53/81] fixup! media: tuners: add Rafael Micro R912 driver
+
+R912_ReadReg() prints all tuner registers and is only called from a
+disabled debug block in r912_init(). Remove both, which fixes a
+-Wmissing-prototypes warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/r912.c | 41 -------------------------------------
+ 1 file changed, 41 deletions(-)
+
+diff --git a/drivers/media/tuners/r912.c b/drivers/media/tuners/r912.c
+index 602383df4aea..a0a204101d0b 100644
+--- a/drivers/media/tuners/r912.c
++++ b/drivers/media/tuners/r912.c
+@@ -390,30 +390,6 @@ static int R912_GetLockStatus(struct r912_priv *priv)
+     return ret;
+ }
+ 
+-//---------------------------------------------------------------------------
+-// Read regs for debug only
+-//---------------------------------------------------------------------------
+-int R912_ReadReg(struct r912_priv *priv)
+-{
+-    I2C_LEN_TYPE i2c_para;
+-
+-    int i, index = 47;
+-
+-    i2c_para.RegAddr = 0x00;
+-    i2c_para.Len     = 48;
+-    if(I2C_Read_Len(priv, &i2c_para) != RT_Success)
+-    {
+-        return 1;
+-    }
+-
+-    printk("print Reg value start!\n");
+-	for(i = 0; i<=index; i++)
+-	{		  
+-      printk("0x%X\n",i2c_para.Data[i]);		 
+-	}
+-    printk("print Reg value end!\n");
+-    return 0;
+-}
+ 
+ //-----------------------------------------------------------------------------------------------------------------------------
+ 
+@@ -4517,7 +4493,6 @@ R912_ErrCode R912_SetFrequency(struct r912_priv *priv, R912_Set_Info R912_INFO)
+ 	 R912_Array[27] = (R912_Array[27] & 0x3F) | SysFreq_Info1.NRB_BW;
+ 
+      //printf("in set fre wwr\n");
+-    // R912_ReadReg();
+ 
+  	 // Set TF LPF
+ 	// R912_I2C.RegAddr = 0x0C;	// R912:R12[6]  
+@@ -5399,22 +5374,6 @@ static int r912_init(struct dvb_frontend *fe)
+ 		
+ #endif
+ 
+-#if 0 //debug regs
+-	//R912_Initial_done_flag = R912_TRUE;
+-	
+-	//test write
+-	R912_I2C.RegAddr = 0x0A;
+-	R912_I2C.Data = 0x77;
+-	if(I2C_Write(priv, &R912_I2C) != RT_Success)
+-		dev_dbg("I2C_Write failed!!!\n");
+-	else
+-		dev_dbg("I2C_Write OK!!!\n");
+-	
+-	//read all regs 
+-	if (R912_ReadReg(priv) != RT_Success)
+-		dev_dbg("R912_ReadReg failed!!!\n");
+-		
+-#endif
+ 	
+ 	return ret;
+ }
+-- 
+2.43.0
+

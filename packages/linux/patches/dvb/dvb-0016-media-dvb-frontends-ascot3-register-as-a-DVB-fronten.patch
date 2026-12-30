@@ -1,0 +1,104 @@
+From 2bbc9437d1d3f1b2d50914f91e27fe99aac085d4 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:43:31 +0200
+Subject: [PATCH 16/81] media: dvb-frontends: ascot3: register as a DVB
+ frontend part
+
+On boards described by device tree the frontend chips sit on an I2C bus,
+and the demodulator's TS output feeds a TS input of the SoC. Add an
+I2C driver for the "sony,ascot3" compatible that registers the tuner as
+a dvb-core frontend part (include/media/dvb_fwnode.h), attaching to the
+frontend connected to its graph port 1, the IF output, through the legacy
+attach function and dvb_attach(). The tuner sits behind the
+demodulator's I2C gate, which the demodulator opens around the tuner's
+transfers.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ drivers/media/dvb-frontends/ascot3.c | 59 ++++++++++++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+
+diff --git a/drivers/media/dvb-frontends/ascot3.c b/drivers/media/dvb-frontends/ascot3.c
+index 6cedd13daf85..37bf1b914b4c 100644
+--- a/drivers/media/dvb-frontends/ascot3.c
++++ b/drivers/media/dvb-frontends/ascot3.c
+@@ -13,10 +13,13 @@
+ 
+ #include <linux/slab.h>
+ #include <linux/module.h>
++#include <linux/i2c.h>
++#include <linux/mod_devicetable.h>
+ #include <linux/dvb/frontend.h>
+ #include <linux/types.h>
+ #include "ascot3.h"
+ #include <media/dvb_frontend.h>
++#include <media/dvb_fwnode.h>
+ 
+ #define MAX_WRITE_REGSIZE 32
+ 
+@@ -565,6 +568,62 @@ struct dvb_frontend *ascot3_attach(struct dvb_frontend *fe,
+ }
+ EXPORT_SYMBOL_GPL(ascot3_attach);
+ 
++/*
++ * Device-tree glue: the tuner as an I2C device that attaches to the frontend
++ * connected to its IF output (include/media/dvb_fwnode.h). The demodulator
++ * opens its I2C gate around the transfers.
++ */
++struct ascot3_dt {
++	struct dvb_fe_part part;
++	struct ascot3_config cfg;
++	struct i2c_adapter *i2c;
++};
++
++static int ascot3_dt_attach(struct dvb_fe_part *part, struct dvb_frontend *fe)
++{
++	struct ascot3_dt *dt = container_of(part, struct ascot3_dt, part);
++
++	return dvb_attach(ascot3_attach, fe, &dt->cfg, dt->i2c) ? 0 : -ENODEV;
++}
++
++static const struct dvb_fe_part_ops ascot3_dt_part_ops = {
++	.attach = ascot3_dt_attach,
++};
++
++static int ascot3_dt_probe(struct i2c_client *client)
++{
++	struct ascot3_dt *dt;
++
++	dt = devm_kzalloc(&client->dev, sizeof(*dt), GFP_KERNEL);
++	if (!dt)
++		return -ENOMEM;
++
++	dt->cfg.i2c_address = client->addr;
++	dt->i2c = client->adapter;
++
++	dt->part.dev = &client->dev;
++	dt->part.ops = &ascot3_dt_part_ops;
++	dt->part.in_port = DVB_FE_PORT_NONE;
++	dt->part.out_port = DVB_FE_PORT_OUT;
++
++	return devm_dvb_fe_part_register(&dt->part);
++}
++
++static const struct of_device_id ascot3_of_match[] = {
++	{ .compatible = "sony,ascot3" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ascot3_of_match);
++
++static struct i2c_driver ascot3_dt_driver = {
++	.driver = {
++		.name = "ascot3",
++		.of_match_table = ascot3_of_match,
++	},
++	.probe = ascot3_dt_probe,
++};
++module_i2c_driver(ascot3_dt_driver);
++
+ MODULE_DESCRIPTION("Sony ASCOT3 Terrestrial/Cable Tuner Driver");
+ MODULE_AUTHOR("sasa.savic.sr@gmail.com");
+ MODULE_LICENSE("GPL");
+-- 
+2.43.0
+

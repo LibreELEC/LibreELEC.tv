@@ -1,0 +1,159 @@
+From f0830f25df550c36df1492c2bcdd323a43af07eb Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:43:31 +0200
+Subject: [PATCH 43/81] media: tuners: m88tc6800: register as a DVB frontend
+ part
+
+On boards described by device tree the frontend chips sit on an I2C bus,
+and the demodulator's TS output feeds a TS input of the SoC. Add an
+I2C driver for the "montage,m88tc6800" compatible, registering a
+dvb-core frontend part (include/media/dvb_fwnode.h) that attaches to the
+frontend connected to its graph port 1, the IF output. The part calls
+m88tc6800_attach() through dvb_attach(), so the module reference that
+dvb_frontend_detach() drops is taken; the attach function is now
+exported GPL-only, which symbol_get() requires.
+
+The crystal is the device's clock, 24 or 27 MHz; montage,xtal-cap sets
+the crystal load capacitance in pF (0 to 31, default 24); the DAC
+settings are those of the vendor driver. MEDIA_TUNER_M88TC6800 now
+depends on DVB_CORE.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ drivers/media/tuners/Kconfig          |  4 +-
+ drivers/media/tuners/m88tc6800_core.c | 98 ++++++++++++++++++++++++++-
+ 2 files changed, 99 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/media/tuners/Kconfig b/drivers/media/tuners/Kconfig
+index 48b421ed723c..db6c9a7ba3e6 100644
+--- a/drivers/media/tuners/Kconfig
++++ b/drivers/media/tuners/Kconfig
+@@ -78,10 +78,10 @@ config MEDIA_TUNER_M88RS6000T
+ 
+ config MEDIA_TUNER_M88TC6800
+ 	tristate "Montage M88TC6800 tuner"
+-	depends on MEDIA_SUPPORT && I2C
++	depends on DVB_CORE && I2C
+ 	default m if !MEDIA_SUBDRV_AUTOSELECT
+ 	help
+-	  Montage M88TC6800 internal tuner.
++	  Montage M88TC6800 (M88TC6K) cable and terrestrial silicon tuner.
+ 
+ config MEDIA_TUNER_MAX2165
+ 	tristate "Maxim MAX2165 silicon tuner"
+diff --git a/drivers/media/tuners/m88tc6800_core.c b/drivers/media/tuners/m88tc6800_core.c
+index 4097bcb73557..469ec4ecc49d 100644
+--- a/drivers/media/tuners/m88tc6800_core.c
++++ b/drivers/media/tuners/m88tc6800_core.c
+@@ -1,3 +1,9 @@
++#include <linux/clk.h>
++#include <linux/i2c.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/property.h>
++#include <media/dvb_fwnode.h>
+ #include "m88tc6800_priv.h"
+ 
+ static const u8 m88tc6800_fw[] = {
+@@ -325,7 +331,97 @@ struct dvb_frontend *m88tc6800_attach(struct dvb_frontend *fe,
+ 	kfree(priv);
+ 	return NULL;
+ }
+-EXPORT_SYMBOL(m88tc6800_attach);
++EXPORT_SYMBOL_GPL(m88tc6800_attach);
++
++/*
++ * Device-tree glue: the tuner as an I2C device that attaches to the frontend
++ * connected to its IF output (include/media/dvb_fwnode.h).
++ */
++struct m88tc6800_dt {
++	struct dvb_fe_part part;
++	struct m88tc6800_config cfg;
++	struct i2c_adapter *i2c;
++};
++
++static int m88tc6800_dt_attach(struct dvb_fe_part *part,
++			       struct dvb_frontend *fe)
++{
++	struct m88tc6800_dt *dt = container_of(part, struct m88tc6800_dt, part);
++
++	return dvb_attach(m88tc6800_attach, fe, dt->i2c, &dt->cfg) ?
++	       0 : -ENODEV;
++}
++
++static const struct dvb_fe_part_ops m88tc6800_dt_part_ops = {
++	.attach = m88tc6800_dt_attach,
++};
++
++/* crystal load capacitance and DAC settings of the vendor driver */
++static const struct m88tc6800_config m88tc6800_dt_default_config = {
++	.xtal_cap = 24,
++	.dac_gain = 2,
++	.dac = 4570,
++};
++
++static int m88tc6800_dt_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct m88tc6800_dt *dt;
++	unsigned long rate;
++	struct clk *xtal;
++	u32 val;
++
++	dt = devm_kzalloc(dev, sizeof(*dt), GFP_KERNEL);
++	if (!dt)
++		return -ENOMEM;
++
++	dt->cfg = m88tc6800_dt_default_config;
++	dt->cfg.addr = client->addr;
++	dt->i2c = client->adapter;
++
++	xtal = devm_clk_get_enabled(dev, NULL);
++	if (IS_ERR(xtal))
++		return dev_err_probe(dev, PTR_ERR(xtal),
++				     "failed to get crystal clock\n");
++
++	rate = clk_get_rate(xtal);
++	if (rate != 24000000 && rate != 27000000)
++		return dev_err_probe(dev, -EINVAL,
++				     "unsupported crystal frequency %lu Hz\n",
++				     rate);
++	dt->cfg.xtal = rate / 1000;
++
++	/* crystal load capacitance, 1 pF per step */
++	if (!device_property_read_u32(dev, "montage,xtal-cap", &val)) {
++		if (val > 31)
++			return dev_err_probe(dev, -EINVAL,
++					     "invalid montage,xtal-cap %u\n",
++					     val);
++		dt->cfg.xtal_cap = val;
++	}
++
++	dt->part.dev = dev;
++	dt->part.ops = &m88tc6800_dt_part_ops;
++	dt->part.in_port = DVB_FE_PORT_IN;
++	dt->part.out_port = DVB_FE_PORT_OUT;
++
++	return devm_dvb_fe_part_register(&dt->part);
++}
++
++static const struct of_device_id m88tc6800_of_match[] = {
++	{ .compatible = "montage,m88tc6800" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, m88tc6800_of_match);
++
++static struct i2c_driver m88tc6800_dt_driver = {
++	.driver = {
++		.name = "m88tc6800",
++		.of_match_table = m88tc6800_of_match,
++	},
++	.probe = m88tc6800_dt_probe,
++};
++module_i2c_driver(m88tc6800_dt_driver);
+ 
+ MODULE_DESCRIPTION("Montage M88TC6800 tuner driver");
+ MODULE_AUTHOR("Marek Czerski <ma.czerski@gmail.com>");
+-- 
+2.43.0
+

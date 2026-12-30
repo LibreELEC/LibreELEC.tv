@@ -1,0 +1,29 @@
+From 7c4191b1fc626e5dcaba935a1805713360c18934 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:10:55 +0000
+Subject: [PATCH 11/81] dt-bindings: vendor-prefixes: add Rafael Micro
+
+Add Rafael Microelectronics, Inc. to the list of vendors with a prefix based on their domain
+name: https://www.rafaelmicro.com
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index a174113c6de2..a32412fecaf8 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -1411,6 +1411,8 @@ patternProperties:
+     description: Quanta Computer Inc.
+   "^radxa,.*":
+     description: Radxa
++  "^rafaelmicro,.*":
++    description: Rafael Microelectronics, Inc.
+   "^raidsonic,.*":
+     description: RaidSonic Technology GmbH
+   "^ralink,.*":
+-- 
+2.43.0
+

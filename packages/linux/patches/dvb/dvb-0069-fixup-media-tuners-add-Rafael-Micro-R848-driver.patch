@@ -1,0 +1,30 @@
+From 4d24be68df459bb0f909a7a2f554b0fae95ddac7 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:20:59 +0000
+Subject: [PATCH 69/81] fixup! media: tuners: add Rafael Micro R848 driver
+
+R848_Muti_Read() ignores the result of r848_rdm() and averages whatever
+is in the buffer. Return RT_Fail when the read fails, which the callers
+already check for. This also fixes a -Wunused-but-set-variable warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/r848.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/media/tuners/r848.c b/drivers/media/tuners/r848.c
+index 1bd7f77047f4..b3119bd12c3d 100644
+--- a/drivers/media/tuners/r848.c
++++ b/drivers/media/tuners/r848.c
+@@ -113,6 +113,8 @@ static int R848_Muti_Read(struct r848_priv *priv, u8 *IMR_Result_Data)
+ 		}
+ #endif
+ 		ret = r848_rdm(priv, 0x00, buf, 2);
++		if (ret)
++			return RT_Fail;
+ 		ReadData = (buf[1] & 0x3f);
+ 
+ 		ReadAmount = ReadAmount + (u16)ReadData;
+-- 
+2.43.0
+

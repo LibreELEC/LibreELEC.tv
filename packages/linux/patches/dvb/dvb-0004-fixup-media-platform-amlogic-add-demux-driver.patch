@@ -1,0 +1,38 @@
+From bc3d3b3cde16150144af6a8fbc7bc29636398723 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 07:44:47 +0000
+Subject: [PATCH 04/81] fixup! media: platform: amlogic: add demux driver
+
+Name the platform driver meson-demux, to match the module and the
+driver directory, and the DVB adapter "Amlogic DVB demux".
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/platform/amlogic/meson-demux/meson-demux.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/meson-demux/meson-demux.c b/drivers/media/platform/amlogic/meson-demux/meson-demux.c
+index 8d69b45131e4..18cd456218bb 100644
+--- a/drivers/media/platform/amlogic/meson-demux/meson-demux.c
++++ b/drivers/media/platform/amlogic/meson-demux/meson-demux.c
+@@ -904,7 +904,7 @@ static int meson_stb_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "failed to initialize\n");
+ 
+-	ret = dvb_register_adapter(&stb->adapter, "Amlogic STB demux",
++	ret = dvb_register_adapter(&stb->adapter, "Amlogic DVB demux",
+ 				   THIS_MODULE, dev, adapter_nr);
+ 	if (ret < 0)
+ 		return dev_err_probe(dev, ret,
+@@ -964,7 +964,7 @@ static struct platform_driver meson_stb_driver = {
+ 	.probe = meson_stb_probe,
+ 	.remove = meson_stb_remove,
+ 	.driver = {
+-		.name = "meson-stb-demux",
++		.name = "meson-demux",
+ 		.of_match_table = meson_stb_of_match,
+ 	},
+ };
+-- 
+2.43.0
+

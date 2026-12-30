@@ -1,0 +1,29 @@
+From b0a8fd31a3b86431ea60389568a542a6b20f6a2d Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:10:55 +0000
+Subject: [PATCH 72/81] dt-bindings: vendor-prefixes: add GTMedia
+
+Add Shenzhen GTMEDIA Technology Co., Ltd. to the list of vendors with a prefix based on their domain
+name: https://gtmedia.cc
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index a32412fecaf8..6e312e9c043c 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -712,6 +712,8 @@ patternProperties:
+     description: Grinn
+   "^grmn,.*":
+     description: Garmin Limited
++  "^gtmedia,.*":
++    description: Shenzhen GTMEDIA Technology Co., Ltd.
+   "^gumstix,.*":
+     description: Gumstix, Inc.
+   "^gw,.*":
+-- 
+2.43.0
+

@@ -1,0 +1,139 @@
+From 8631af4e24d07c69d4c0d4a191c8a0304a88e816 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:59:36 +0200
+Subject: [PATCH 78/81] arm64: dts: amlogic: meson-gxl-s905d-gtmedia-gtt2: add
+ the DVB frontend
+
+Describe the DVB frontend of the GTT-2 on TS0 (tsin_a, parallel): Sony
+CXD2878 on i2c_B with a MaxLinear MxL603 tuner behind its I2C gate,
+DVB-T/T2/C. The frontend settings are those of the LibreELEC GTT-2
+support (16 MHz MxL603 crystal, 5 MHz IF, inverted IF).
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ .../amlogic/meson-gxl-s905d-gtmedia-gtt2.dts  | 96 +++++++++++++++++++
+ 1 file changed, 96 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
+index 444847440573..36241909436f 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-gtmedia-gtt2.dts
+@@ -13,6 +13,20 @@ / {
+ 	compatible = "gtmedia,gtt2", "amlogic,s905d", "amlogic,meson-gxl";
+ 	model = "GTMedia GTT-2";
+ 
++	/* CXD2878 crystal */
++	xtal_cxd2878: clock-24000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <24000000>;
++	};
++
++	/* MxL603 crystal */
++	xtal_mxl603: clock-16000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <16000000>;
++	};
++
+ 	i2c-display {
+ 		compatible = "i2c-gpio";
+ 		sda-gpios = <&gpio GPIODV_23 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+@@ -67,12 +81,94 @@ led@2,3 {
+ 	};
+ };
+ 
++/* TS0: tsin_a, parallel (vendor ts0 = "parallel", ts0_control = 0) */
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&cxd2878_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
++};
++
+ /* P231 has only internal PHY port */
+ &ethmac {
+ 	phy-mode = "rmii";
+ 	phy-handle = <&internal_phy>;
+ };
+ 
++&i2c_B {
++	status = "okay";
++	pinctrl-0 = <&i2c_b_pins>;
++	pinctrl-names = "default";
++
++	demodulator@6c {
++		compatible = "sony,cxd2878";
++		reg = <0x6c>;
++		clocks = <&xtal_cxd2878>;
++		reset-gpios = <&gpio GPIODV_24 GPIO_ACTIVE_LOW>;
++
++		i2c-gate {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			tuner@63 {
++				compatible = "maxlinear,mxl603";
++				reg = <0x63>;
++				clocks = <&xtal_mxl603>;
++				maxlinear,xtal-cap = <16>;
++				maxlinear,invert-if;
++
++				ports {
++					#address-cells = <1>;
++					#size-cells = <0>;
++
++					port@1 {
++						reg = <1>;
++
++						mxl603_if: endpoint {
++							remote-endpoint = <&cxd2878_if>;
++						};
++					};
++				};
++			};
++		};
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				cxd2878_if: endpoint {
++					remote-endpoint = <&mxl603_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				cxd2878_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++};
++
+ &sd_emmc_a {
+ 	sdio: wifi@1 {
+ 		reg = <1>;
+-- 
+2.43.0
+
