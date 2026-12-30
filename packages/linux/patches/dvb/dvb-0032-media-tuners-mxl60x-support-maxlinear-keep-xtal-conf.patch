@@ -1,0 +1,31 @@
+From ec9c97a105f19b4d021b065ba8b0e6315d11ed31 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:17:56 +0000
+Subject: [PATCH 32/81] media: tuners: mxl60x: support
+ maxlinear,keep-xtal-config
+
+Set the keep_xtal_cfg option from the maxlinear,keep-xtal-config
+property, for boards where a write to the crystal configuration makes
+the tuner stop responding on I2C.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/mxl60x_common.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/media/tuners/mxl60x_common.c b/drivers/media/tuners/mxl60x_common.c
+index aa24ce613d2f..48bda1877c77 100644
+--- a/drivers/media/tuners/mxl60x_common.c
++++ b/drivers/media/tuners/mxl60x_common.c
+@@ -1160,6 +1160,8 @@ static int mxl60x_dt_probe(struct i2c_client *client)
+ 	if (device_property_read_bool(dev, "maxlinear,external-agc"))
+ 		dt->cfg.agc_type = MXL60X_AGC_EXTERNAL;
+ 	dt->cfg.invert_if = device_property_read_bool(dev, "maxlinear,invert-if");
++	dt->cfg.keep_xtal_cfg =
++		device_property_read_bool(dev, "maxlinear,keep-xtal-config");
+ 
+ 	dt->part.dev = dev;
+ 	dt->part.ops = &mxl60x_dt_part_ops;
+-- 
+2.43.0
+

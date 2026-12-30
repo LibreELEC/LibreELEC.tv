@@ -1,0 +1,190 @@
+From 0960a06fb4a47954c57d1f7f909b69aa7f417b5b Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Mon, 12 Oct 2026 20:59:36 +0200
+Subject: [PATCH 77/81] arm64: dts: amlogic: meson-sm1-gtmedia-gtcombo: add the
+ DVB frontends
+
+Describe the two DVB frontends of the GTCombo, powered by GPIOA_15, with
+the frontend graph binding (TS input port of the demux linked to the TS
+output of the demodulator, tuner linked to the demodulator's IF input):
+- TS0 (tsin_ao_a, serial): Sony CXD2856 (cxd2878 driver) on i2c2 with a
+  Montage M88TC6800 tuner behind its I2C gate, DVB-T/T2/C.
+- TS1 (tsin_b on GPIOZ, parallel): Montage M88RS6060 (M88DM6K) with its
+  internal tuner, DVB-S/S2.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ .../dts/amlogic/meson-sm1-gtmedia-gtcombo.dts | 143 ++++++++++++++++++
+ 1 file changed, 143 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-sm1-gtmedia-gtcombo.dts b/arch/arm64/boot/dts/amlogic/meson-sm1-gtmedia-gtcombo.dts
+index 0208abe09439..089d8eb2778a 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-sm1-gtmedia-gtcombo.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-sm1-gtmedia-gtcombo.dts
+@@ -12,6 +12,30 @@ / {
+ 	compatible = "gtmedia,gtcombo", "amlogic,sm1";
+ 	model = "GTMedia GTCombo";
+ 
++	/* CXD2878 crystal (vendor fe0_demod_xtal = <1>: 24 MHz) */
++	xtal_cxd2878: clock-24000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <24000000>;
++	};
++
++	/* M88TC6800 and M88RS6060 crystals, one node for both */
++	xtal_m88: clock-27000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <27000000>;
++	};
++
++	/* GPIOA_15 low powers the DVB frontends (vendor dvb_power_value = 0) */
++	dvb_power: regulator-dvb-power {
++		compatible = "regulator-fixed";
++		regulator-name = "DVB_POWER";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio GPIOA_15 GPIO_ACTIVE_LOW>;
++		regulator-always-on;
++	};
++
+ 	sound {
+ 		compatible = "amlogic,axg-sound-card";
+ 		model = "GTCOMBO";
+@@ -86,6 +110,39 @@ &clkc_audio {
+ 	status = "okay";
+ };
+ 
++&demux {
++	pinctrl-0 = <&tsin_ao_a_pins>, <&tsin_b_z_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		/* TS0: tsin_ao_a, serial */
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&cxd2878_ts>;
++				bus-width = <1>;
++				/* the vendor's ts0_control = 0x800, FEC_CLK */
++				pclk-sample = <0>;
++			};
++		};
++
++		/* TS1: tsin_b on GPIOZ, parallel */
++		port@1 {
++			reg = <1>;
++
++			demux_ts1: endpoint {
++				remote-endpoint = <&m88rs6060_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
++};
++
+ &ethmac {
+ 	status = "okay";
+ 	phy-handle = <&internal_ephy>;
+@@ -104,6 +161,92 @@ &frddr_c {
+ 	status = "okay";
+ };
+ 
++/*
++ * DVB frontends: fe0 is the CXD2878 with the M88TC6800 (M88TC6K) tuner
++ * behind its I2C gate, fe1 the M88DM6K, driven by the m88rs6060 driver.
++ */
++&i2c2 {
++	status = "okay";
++	pinctrl-0 = <&i2c2_sda_z_pins>, <&i2c2_sck_z_pins>;
++	pinctrl-names = "default";
++
++	demodulator@69 {
++		compatible = "montage,m88rs6060";
++		reg = <0x69>;
++		clocks = <&xtal_m88>;
++		reset-gpios = <&gpio GPIOZ_1 GPIO_ACTIVE_LOW>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				m88rs6060_ts: endpoint {
++					remote-endpoint = <&demux_ts1>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++
++	demodulator@6c {
++		compatible = "sony,cxd2878";
++		reg = <0x6c>;
++		clocks = <&xtal_cxd2878>;
++		reset-gpios = <&gpio GPIOZ_6 GPIO_ACTIVE_LOW>;
++
++		i2c-gate {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			tuner@64 {
++				compatible = "montage,m88tc6800";
++				reg = <0x64>;
++				clocks = <&xtal_m88>;
++				montage,xtal-cap = <24>;
++
++				ports {
++					#address-cells = <1>;
++					#size-cells = <0>;
++
++					port@1 {
++						reg = <1>;
++
++						m88tc6800_if: endpoint {
++							remote-endpoint = <&cxd2878_if>;
++						};
++					};
++				};
++			};
++		};
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				cxd2878_if: endpoint {
++					remote-endpoint = <&m88tc6800_if>;
++				};
++			};
++
++			/* serial on TSDATA0, as configured on le-13-amlogic-dvb */
++			port@1 {
++				reg = <1>;
++
++				cxd2878_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <1>;
++				};
++			};
++		};
++	};
++};
++
+ &tdmif_b {
+ 	status = "okay";
+ };
+-- 
+2.43.0
+

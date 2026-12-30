@@ -1,0 +1,60 @@
+From b64d1147306e0ff5b53903014c0d9d4cb9c38bfb Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:17:11 +0000
+Subject: [PATCH 28/81] media: tuners: mxl60x: add an option to keep the
+ crystal configuration
+
+On the SmartLabs SML-5442TW the MxL608 sits behind the I2C repeater of
+an AVL6762, and a write to register 0x01, the crystal and clock output
+configuration, makes the tuner stop responding on I2C. The power-on and
+soft-reset defaults of that register suit the board.
+
+Add a keep_xtal_cfg option that skips the write.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/mxl60x_common.c | 14 ++++++++------
+ drivers/media/tuners/mxl60x_common.h |  1 +
+ 2 files changed, 9 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/media/tuners/mxl60x_common.c b/drivers/media/tuners/mxl60x_common.c
+index c7a23796afc9..bc22694ec812 100644
+--- a/drivers/media/tuners/mxl60x_common.c
++++ b/drivers/media/tuners/mxl60x_common.c
+@@ -641,13 +641,15 @@ static int mxl60x_set_xtal(struct mxl60x_state *state)
+ 	u8 d = 0;
+ 	int ret;
+ 
+-	d = (u8)((state->config.xtal_freq_hz << 5) |
+-		 (state->config.xtal_cap & 0x1F));
+-	d |= (state->config.clk_out_enable << 7);
++	if (!state->config.keep_xtal_cfg) {
++		d = (u8)((state->config.xtal_freq_hz << 5) |
++			 (state->config.xtal_cap & 0x1F));
++		d |= (state->config.clk_out_enable << 7);
+ 
+-	ret = mxl60x_write_reg(state, 0x01, d);
+-	if (ret)
+-		goto err;
++		ret = mxl60x_write_reg(state, 0x01, d);
++		if (ret)
++			goto err;
++	}
+ 
+ 	d = (0x01 & (u8)state->config.clk_out_div);
+ 
+diff --git a/drivers/media/tuners/mxl60x_common.h b/drivers/media/tuners/mxl60x_common.h
+index 691e7f416da2..cee2ffc108a8 100644
+--- a/drivers/media/tuners/mxl60x_common.h
++++ b/drivers/media/tuners/mxl60x_common.h
+@@ -63,6 +63,7 @@ struct mxl60x_config {
+ 	u8 clk_out_ext;
+ 	u8 xtal_sharing_mode;
+ 	u8 single_supply_3_3V;
++	u8 keep_xtal_cfg;
+ };
+ 
+ struct dvb_frontend *mxl60x_attach(struct dvb_frontend *fe,
+-- 
+2.43.0
+

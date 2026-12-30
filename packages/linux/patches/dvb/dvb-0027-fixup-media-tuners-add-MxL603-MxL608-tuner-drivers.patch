@@ -1,0 +1,31 @@
+From 16d518aa8adefdbbc74cff3c3e00043402fc235c Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:17:11 +0000
+Subject: [PATCH 27/81] fixup! media: tuners: add MxL603/MxL608 tuner drivers
+
+mxl60x_init() opens the I2C gate of the demodulator but only closes it
+on the error path, which leaves the gate or repeater of the demodulator
+open after a successful init. Close it on the success path too.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/tuners/mxl60x_common.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/media/tuners/mxl60x_common.c b/drivers/media/tuners/mxl60x_common.c
+index 24cd1fe1728f..c7a23796afc9 100644
+--- a/drivers/media/tuners/mxl60x_common.c
++++ b/drivers/media/tuners/mxl60x_common.c
+@@ -929,6 +929,9 @@ static int mxl60x_init(struct dvb_frontend *fe)
+ 	if (ret)
+ 		goto err;
+ 
++	if (fe->ops.i2c_gate_ctrl)
++		fe->ops.i2c_gate_ctrl(fe, 0);
++
+ 	return 0;
+ 
+ err:
+-- 
+2.43.0
+

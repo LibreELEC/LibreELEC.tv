@@ -1,7 +1,7 @@
-From a6560817d80ebfb3e23f81a83f76ee3ed8a23bea Mon Sep 17 00:00:00 2001
+From bff72a67ef373c3c03f641fc991f8fdedc618c4f Mon Sep 17 00:00:00 2001
 From: Josema <jomadeto@gmail.com>
 Date: Sat, 26 Dec 2026 11:19:25 +0100
-Subject: [PATCH 119/246] WIP: arm64: dts: meson-gxm-magicsee-c400-plus:
+Subject: [PATCH 119/252] WIP: arm64: dts: meson-gxm-magicsee-c400-plus:
  support the fd655 display
 
 The Magicsee C400 Plus has an FD655 display. Add support using the

@@ -1,0 +1,132 @@
+From 263d116bf9d895b84fe66efca2e9fe087a4c7a68 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Sun, 1 Nov 2026 01:14:37 +0100
+Subject: [PATCH 80/81] arm64: dts: amlogic: meson-gxl-s905d-mecool-kii-pro:
+ add the DVB frontend
+
+The MeCool KII Pro has an Availink AVL6862 demodulator on I2C_B at 0x14
+with a Rafael Micro R912 tuner at 0x7a behind its I2C repeater, feeding
+TS input 0 (tsin_a, parallel). The frontend power is switched by
+GPIODV_11 (active low), the demodulator reset is GPIODV_13 (active low).
+
+Enable I2C_B and the demux, describe the frontend power as a fixed
+regulator, and link the demodulator to the demux and the tuner to the
+demodulator with the OF graph.
+
+The settings come from a LibreELEC WIP patch by Andreas Shimokawa,
+which marks the tuner address as unconfirmed; 0x7a (0xf4 in 8-bit
+form) is also the R912 driver's default address.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ .../meson-gxl-s905d-mecool-kii-pro.dts        | 87 +++++++++++++++++++
+ 1 file changed, 87 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-mecool-kii-pro.dts b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-mecool-kii-pro.dts
+index a4fa186f0458..81184147f912 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-mecool-kii-pro.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl-s905d-mecool-kii-pro.dts
+@@ -50,6 +50,37 @@ led-blue {
+ 			panic-indicator;
+ 		};
+ 	};
++
++	/* power of the DVB frontend, also needed for its reset line */
++	nim_pwr: regulator-nim {
++		compatible = "regulator-fixed";
++		regulator-name = "NIM_PWR";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio GPIODV_11 GPIO_ACTIVE_LOW>;
++		regulator-always-on;
++	};
++};
++
++/* TS0 (tsin_a), parallel */
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
+ };
+ 
+ &ethmac {
+@@ -57,6 +88,62 @@ &ethmac {
+ 	phy-handle = <&internal_phy>;
+ };
+ 
++&i2c_B {
++	status = "okay";
++	pinctrl-0 = <&i2c_b_pins>;
++	pinctrl-names = "default";
++
++	demodulator@14 {
++		compatible = "availink,avl6862";
++		reg = <0x14>;
++		reset-gpios = <&gpio GPIODV_13 GPIO_ACTIVE_LOW>;
++		/* orders the probe after the frontend power */
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				demod_if: endpoint {
++					remote-endpoint = <&tuner_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++
++	/* behind the I2C repeater of the demodulator */
++	tuner@7a {
++		compatible = "rafaelmicro,r912";
++		reg = <0x7a>;
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				tuner_if: endpoint {
++					remote-endpoint = <&demod_if>;
++				};
++			};
++		};
++	};
++};
++
+ &ir {
+ 	linux,rc-map-name = "rc-mecool-kii-pro";
+ };
+-- 
+2.43.0
+

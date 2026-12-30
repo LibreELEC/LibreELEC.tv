@@ -1,0 +1,40 @@
+From 4c1ec58f973c03c4380a62eacbdf5d4ff034769a Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 05:21:22 +0000
+Subject: [PATCH 60/81] fixup! media: dvb-frontends: add Sony CXD2837 frontend
+ driver
+
+writeregs() puts the register address and data in a variable length
+array on the stack. The driver writes at most 5 data bytes, so use a
+fixed buffer for 16 and reject longer writes, as ascot3 does. This fixes
+a -Wvla-larger-than warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/dvb-frontends/cxd2837.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/dvb-frontends/cxd2837.c b/drivers/media/dvb-frontends/cxd2837.c
+index 3077961682e5..45fddb1bb782 100644
+--- a/drivers/media/dvb-frontends/cxd2837.c
++++ b/drivers/media/dvb-frontends/cxd2837.c
+@@ -95,10 +95,15 @@ static int i2c_write(struct i2c_adapter *adap, u8 adr, u8 *data, int len)
+ 	return ret;
+ }
+ 
++#define MAX_WRITE_REGSIZE 16
++
+ static int writeregs(struct cxd_state *state, u8 adr, u8 reg,
+ 		     u8 *regd, u16 len)
+ {
+-	u8 data[len + 1];
++	u8 data[MAX_WRITE_REGSIZE + 1];
++
++	if (len > MAX_WRITE_REGSIZE)
++		return -EINVAL;
+ 
+ 	data[0] = reg;
+ 	memcpy(data + 1, regd, len);
+-- 
+2.43.0
+

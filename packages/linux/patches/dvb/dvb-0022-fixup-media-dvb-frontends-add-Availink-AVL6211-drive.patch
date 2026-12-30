@@ -1,0 +1,32 @@
+From b2c4d65dedb4207bd45e56c79d79ac65e8831769 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 07:43:32 +0000
+Subject: [PATCH 22/81] fixup! media: dvb-frontends: add Availink AVL6211
+ driver
+
+The frontend part registration loads avl6211_attach() with dvb_attach(),
+which uses symbol_get() and only resolves GPL-only symbols, so probing
+fails with "failing symbol_get of non-GPLONLY symbol avl6211_attach".
+Export it with EXPORT_SYMBOL_GPL() as the other frontend drivers do.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/dvb-frontends/avl6211.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/dvb-frontends/avl6211.c b/drivers/media/dvb-frontends/avl6211.c
+index f4c63d7ce4cf..9d47a4fad851 100644
+--- a/drivers/media/dvb-frontends/avl6211.c
++++ b/drivers/media/dvb-frontends/avl6211.c
+@@ -2071,7 +2071,7 @@ struct dvb_frontend *avl6211_attach(struct i2c_adapter *i2c,
+ 	return NULL;
+ }
+ 
+-EXPORT_SYMBOL(avl6211_attach);
++EXPORT_SYMBOL_GPL(avl6211_attach);
+ 
+ MODULE_DESCRIPTION("Availink AVL6211/AV2011 Demod/Tuner Driver");
+ MODULE_AUTHOR("Sasa Savic <sasa.savic.sr@gmail.com>");
+-- 
+2.43.0
+

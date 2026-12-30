@@ -1,7 +1,7 @@
-From 7737a2c4de65650ed684829b1a20c1b0abf99991 Mon Sep 17 00:00:00 2001
+From f038d32093728c1d5843b19b2fac29812f011e79 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 11 Jun 2025 11:23:44 +0000
-Subject: [PATCH 116/246] WIP: arm64: dts: meson-gxl-s905w-tx3-mini: support
+Subject: [PATCH 116/252] WIP: arm64: dts: meson-gxl-s905w-tx3-mini: support
  the fd628 display
 
 The TX3-mini has an FD628 display. Add support using the tm166xx

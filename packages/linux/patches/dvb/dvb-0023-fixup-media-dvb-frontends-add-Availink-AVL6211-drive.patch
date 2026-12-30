@@ -1,0 +1,66 @@
+From 9ad7136f9f44d4467146269961640f08f3237135 Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 30 Dec 2026 08:00:29 +0000
+Subject: [PATCH 23/81] fixup! media: dvb-frontends: add Availink AVL6211
+ driver
+
+The write that resets the chip after the PLL setup is not acknowledged,
+because the reset also takes down the chip's I2C interface. The driver
+ignores the error, but the I2C helper still logs "i2c write failed=-6"
+each time the frontend is initialised. Do the two reset writes, whose
+result the driver ignores, without the warning.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+---
+ drivers/media/dvb-frontends/avl6211.c | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/dvb-frontends/avl6211.c b/drivers/media/dvb-frontends/avl6211.c
+index 9d47a4fad851..6ee79204857c 100644
+--- a/drivers/media/dvb-frontends/avl6211.c
++++ b/drivers/media/dvb-frontends/avl6211.c
+@@ -337,6 +337,23 @@ static int avl6211_i2c_write32(struct avl6211_state *state, u32 addr, u32 data)
+ 	return ret;
+ }
+ 
++/* for resets, which the chip may not acknowledge */
++static void avl6211_i2c_write32_noack(struct avl6211_state *state, u32 addr,
++				      u32 data)
++{
++	u8 buf[7], *p;
++	struct i2c_msg msg = {
++		.addr = state->config->demod_address,
++		.buf = buf,
++		.len = sizeof(buf),
++	};
++
++	format_addr(addr, buf);
++	p = buf + 3;
++	format_32(data, p);
++	i2c_transfer(state->i2c, &msg, 1);
++}
++
+ static int avl6211_get_op_status(struct avl6211_state *state)
+ {
+ 	int ret;
+@@ -1794,7 +1811,7 @@ static int avl6211_setup_pll(struct avl6211_state *state,
+ 		goto err;
+ 
+ 	/* Reset do not check for error */
+-	avl6211_i2c_write32(state, reset_register_addr, 1);
++	avl6211_i2c_write32_noack(state, reset_register_addr, 1);
+ 
+ 	state->demod_freq = pll_ptr->demod_freq;
+ 	state->fec_freq = pll_ptr->fec_freq;
+@@ -1868,7 +1885,7 @@ static int avl6211_load_firmware(struct dvb_frontend *fe)
+ 		goto err;
+ 
+ 	/* Reset do not check for error */
+-	avl6211_i2c_write32(state, core_reset_b_reg, 1);
++	avl6211_i2c_write32_noack(state, core_reset_b_reg, 1);
+ 
+ 	kfree(buffer);
+ 	return 0;
+-- 
+2.43.0
+

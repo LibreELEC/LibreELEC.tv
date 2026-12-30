@@ -1,0 +1,388 @@
+From ee97813501b6e1142fc2aef24d913da590ce1fb6 Mon Sep 17 00:00:00 2001
+From: Marek Czerski <m.czerski@ap-tech.pl>
+Date: Fri, 16 Oct 2026 20:01:38 +0200
+Subject: [PATCH 79/81] arm64: dts: amlogic: meson-gxbb-wetek-play2: add the
+ DVB cards
+
+The WeTek Play 2 takes one of three DVB cards on TS input 0 (tsin_a,
+parallel) and I2C_A, with the card power on GPIOY_15 and the
+demodulator reset on GPIOY_13:
+
+- DVB-T/T2/C: Sony CXD2841ER with a Sony Ascot3 tuner behind its gate
+- DVB-S/S2: Availink AVL6211 with an AV2011 tuner behind its repeater
+- ATSC: Panasonic MN88436 with a MaxLinear MxL603 tuner
+
+Add an overlay for each card, linking the demodulator to the demux
+and the tuner to the demodulator with the OF graph, and build
+meson-gxbb-wetek-play2-{dvb-t,dvb-s,atsc}.dtb from them.
+
+I2C_A SDA is GPIODV_24, which the board DT also uses as the USB power
+enable; keep USB power on without the GPIO so that I2C_A works.
+
+Signed-off-by: Marek Czerski <m.czerski@ap-tech.pl>
+---
+ arch/arm64/boot/dts/amlogic/Makefile          |   6 +
+ .../amlogic/meson-gxbb-wetek-play2-atsc.dtso  | 108 ++++++++++++++++++
+ .../amlogic/meson-gxbb-wetek-play2-dvb-s.dtso |  72 ++++++++++++
+ .../amlogic/meson-gxbb-wetek-play2-dvb-t.dtso | 107 +++++++++++++++++
+ .../dts/amlogic/meson-gxbb-wetek-play2.dts    |   8 ++
+ 5 files changed, 301 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-atsc.dtso
+ create mode 100644 arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-s.dtso
+ create mode 100644 arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-t.dtso
+
+diff --git a/arch/arm64/boot/dts/amlogic/Makefile b/arch/arm64/boot/dts/amlogic/Makefile
+index d14edefda8b1..c133869b4111 100644
+--- a/arch/arm64/boot/dts/amlogic/Makefile
++++ b/arch/arm64/boot/dts/amlogic/Makefile
+@@ -51,6 +51,9 @@ dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-vega-s95-pro.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-vega-s95-telos.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-hub.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-play2.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-play2-atsc.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-play2-dvb-s.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxbb-wetek-play2-dvb-t.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805x-libretech-ac.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805x-p241.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s805y-xiaomi-aquaman.dtb
+@@ -107,4 +110,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-sm1-x96-air.dtb
+ meson-g12a-fbx8am-brcm-dtbs	:= meson-g12a-fbx8am.dtb meson-g12a-fbx8am-brcm.dtbo
+ meson-g12a-fbx8am-realtek-dtbs	:= meson-g12a-fbx8am.dtb meson-g12a-fbx8am-realtek.dtbo
+ meson-g12b-a311d-khadas-vim3-ts050-dtbs := meson-g12b-a311d-khadas-vim3.dtb meson-khadas-vim3-ts050.dtbo
++meson-gxbb-wetek-play2-atsc-dtbs	:= meson-gxbb-wetek-play2.dtb meson-gxbb-wetek-play2-atsc.dtbo
++meson-gxbb-wetek-play2-dvb-s-dtbs	:= meson-gxbb-wetek-play2.dtb meson-gxbb-wetek-play2-dvb-s.dtbo
++meson-gxbb-wetek-play2-dvb-t-dtbs	:= meson-gxbb-wetek-play2.dtb meson-gxbb-wetek-play2-dvb-t.dtbo
+ meson-sm1-khadas-vim3l-ts050-dtbs	:= meson-sm1-khadas-vim3l.dtb meson-khadas-vim3-ts050.dtbo
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-atsc.dtso b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-atsc.dtso
+new file mode 100644
+index 000000000000..1cbf990a804d
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-atsc.dtso
+@@ -0,0 +1,108 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * WeTek Play 2 ATSC card: Panasonic MN88436 demodulator with a MaxLinear
++ * MxL603 tuner
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/gpio/meson-gxbb-gpio.h>
++
++&{/} {
++	xtal_mxl603: clock-24000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <24000000>;
++	};
++
++	/* power of the card, also needed for its reset line */
++	nim_pwr: regulator-nim {
++		compatible = "regulator-fixed";
++		regulator-name = "NIM_PWR";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio GPIOY_15 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++};
++
++/* TS0 (tsin_a), parallel */
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
++};
++
++&i2c_A {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	demodulator@18 {
++		compatible = "panasonic,mn88436";
++		reg = <0x18>;
++		reset-gpios = <&gpio GPIOY_13 GPIO_ACTIVE_LOW>;
++		/* orders the probe after the card power */
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				demod_if: endpoint {
++					remote-endpoint = <&tuner_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++
++	tuner@60 {
++		compatible = "maxlinear,mxl603";
++		reg = <0x60>;
++		clocks = <&xtal_mxl603>;
++		vdd-supply = <&nim_pwr>;
++		maxlinear,xtal-cap = <31>;
++		maxlinear,external-agc;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				tuner_if: endpoint {
++					remote-endpoint = <&demod_if>;
++				};
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-s.dtso b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-s.dtso
+new file mode 100644
+index 000000000000..4585e04ac074
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-s.dtso
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * WeTek Play 2 DVB-S/S2 card: Availink AVL6211 demodulator with the AV2011
++ * tuner behind its I2C repeater, driven by the demodulator's driver
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/gpio/meson-gxbb-gpio.h>
++
++&{/} {
++	/* power of the card, also needed for its reset line */
++	nim_pwr: regulator-nim {
++		compatible = "regulator-fixed";
++		regulator-name = "NIM_PWR";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio GPIOY_15 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++};
++
++/* TS0 (tsin_a), parallel */
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
++};
++
++&i2c_A {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	demodulator@c {
++		compatible = "availink,avl6211";
++		reg = <0x0c>;
++		reset-gpios = <&gpio GPIOY_13 GPIO_ACTIVE_LOW>;
++		/* orders the probe after the card power */
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-t.dtso b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-t.dtso
+new file mode 100644
+index 000000000000..62335d8ba5f0
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2-dvb-t.dtso
+@@ -0,0 +1,107 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * WeTek Play 2 DVB-T/T2/C card: Sony CXD2841ER demodulator with a Sony
++ * Ascot3 tuner behind its I2C gate
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/gpio/meson-gxbb-gpio.h>
++
++&{/} {
++	xtal_cxd2841er: clock-20500000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <20500000>;
++	};
++
++	/* power of the card, also needed for its reset line */
++	nim_pwr: regulator-nim {
++		compatible = "regulator-fixed";
++		regulator-name = "NIM_PWR";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio GPIOY_15 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++};
++
++/* TS0 (tsin_a), parallel */
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
++};
++
++&i2c_A {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	demodulator@6c {
++		compatible = "sony,cxd2841er";
++		reg = <0x6c>;
++		clocks = <&xtal_cxd2841er>;
++		reset-gpios = <&gpio GPIOY_13 GPIO_ACTIVE_LOW>;
++		/* orders the probe after the card power */
++		vdd-supply = <&nim_pwr>;
++		sony,ascot;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				demod_if: endpoint {
++					remote-endpoint = <&tuner_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++
++	tuner@60 {
++		compatible = "sony,ascot3";
++		reg = <0x60>;
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				tuner_if: endpoint {
++					remote-endpoint = <&demod_if>;
++				};
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2.dts b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2.dts
+index 6a1b65bf84da..43743e6b29cf 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-gxbb-wetek-play2.dts
+@@ -101,12 +101,20 @@ &aiu {
+ 	pinctrl-names = "default";
+ };
+ 
++/* the DVB card's I2C bus: SDA is on GPIODV_24, the USB power GPIO */
+ &i2c_A {
+ 	status = "okay";
+ 	pinctrl-0 = <&i2c_a_pins>;
+ 	pinctrl-names = "default";
+ };
+ 
++/* GPIODV_24 is I2C_A SDA on this board, so USB power stays on */
++&usb_pwr {
++	/delete-property/ gpio;
++	/delete-property/ enable-active-high;
++	regulator-always-on;
++};
++
+ &usb1_phy {
+ 	status = "okay";
+ };
+-- 
+2.43.0
+

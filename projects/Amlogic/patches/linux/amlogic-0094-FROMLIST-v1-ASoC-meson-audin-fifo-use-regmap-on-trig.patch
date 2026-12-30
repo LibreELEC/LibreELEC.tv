@@ -1,7 +1,7 @@
 From 96a262ba8340c6a383fce4e57186e18f58221893 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Thu, 17 Dec 2026 10:46:48 +0100
-Subject: [PATCH 094/246] FROMLIST(v1): ASoC: meson: audin-fifo: use regmap on
+Subject: [PATCH 094/252] FROMLIST(v1): ASoC: meson: audin-fifo: use regmap on
  trigger to prevent sleeping
 
 dai_links in the gx-card are atomic which means that the DAI trigger

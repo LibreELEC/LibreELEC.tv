@@ -1,7 +1,7 @@
-From eeda8bc4cdb0e573b08e092ef2b1ef5ef1325394 Mon Sep 17 00:00:00 2001
+From e5bc6cab231c47fb557f7fff8da3f9f2d0e03d0b Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Fri, 11 Dec 2026 05:49:46 +0000
-Subject: [PATCH 111/246] WIP: wifi: rtw88: 8189es: add the Realtek RTL8189ES
+Subject: [PATCH 111/252] WIP: wifi: rtw88: 8189es: add the Realtek RTL8189ES
  SDIO ID
 
 RTL8189ES modules identify as Realtek 024c:8179, not as the SmartChip
@@ -15,7 +15,7 @@ Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
  2 files changed, 6 insertions(+)
 
 diff --git a/drivers/net/wireless/realtek/rtw88/rtw8189es.c b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
-index 1919b5ffb9b2..7cc7a55910af 100644
+index df9b7952dc25..3cbe9d0ae3e1 100644
 --- a/drivers/net/wireless/realtek/rtw88/rtw8189es.c
 +++ b/drivers/net/wireless/realtek/rtw88/rtw8189es.c
 @@ -11,6 +11,11 @@

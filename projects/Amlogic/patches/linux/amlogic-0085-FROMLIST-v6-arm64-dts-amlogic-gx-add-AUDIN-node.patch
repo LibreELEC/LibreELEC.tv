@@ -1,7 +1,7 @@
 From ff5008fe6952e2a9b2823b5ec83b0b841ce2f904 Mon Sep 17 00:00:00 2001
 From: Valerio Setti <vsetti@baylibre.com>
 Date: Wed, 16 Dec 2026 12:16:25 +0100
-Subject: [PATCH 085/246] FROMLIST(v6): arm64: dts: amlogic: gx: add AUDIN node
+Subject: [PATCH 085/252] FROMLIST(v6): arm64: dts: amlogic: gx: add AUDIN node
 
 AUDIN provides audio input support to Amlogic GXBB/GXL SoCs.
 
