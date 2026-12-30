@@ -1,7 +1,7 @@
 From 17ed613b6bbc692cfafdc70f89feac52a417337e Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 26 Sep 2026 16:13:48 +0000
-Subject: [PATCH 145/252] drm/bridge: dw-hdmi: latch the bus formats at enable
+Subject: [PATCH 145/259] drm/bridge: dw-hdmi: latch the bus formats at enable
 
 atomic_check stores the negotiated input and output bus formats in the
 device, but check also runs for TEST_ONLY commits that are never

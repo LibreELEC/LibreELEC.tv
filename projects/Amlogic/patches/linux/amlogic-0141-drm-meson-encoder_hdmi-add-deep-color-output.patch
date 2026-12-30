@@ -1,7 +1,7 @@
 From 208e7fe3a047bc9067a45902461c99a9fb008cc8 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 141/252] drm/meson: encoder_hdmi: add deep color output
+Subject: [PATCH 141/259] drm/meson: encoder_hdmi: add deep color output
 
 Offer 10-bit and 12-bit YUV444 and YUV420 output on the G12A family.
 

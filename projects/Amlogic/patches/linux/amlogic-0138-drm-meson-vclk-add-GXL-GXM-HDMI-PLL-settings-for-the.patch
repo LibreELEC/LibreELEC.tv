@@ -1,7 +1,7 @@
 From 58403a28a963c6249292464a964c865095fd08f2 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 12 Sep 2026 15:17:18 +0000
-Subject: [PATCH 138/252] drm/meson: vclk: add GXL/GXM HDMI PLL settings for
+Subject: [PATCH 138/259] drm/meson: vclk: add GXL/GXM HDMI PLL settings for
  the deep color VCOs
 
 Add the GXL/GXM m/frac values for the 3712.5 MHz and 4455 MHz deep color

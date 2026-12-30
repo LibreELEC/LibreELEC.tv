@@ -1,7 +1,7 @@
 From eb868c2a246b82a84f2da44364e470bf05b525ec Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:53 +0100
-Subject: [PATCH 099/252] FROMLIST(v7): wifi: rtw88: check legacy firmware size
+Subject: [PATCH 099/259] FROMLIST(v7): wifi: rtw88: check legacy firmware size
  before reading header
 
 Ensure a truncated legacy firmware image cannot cause out-of-bounds reads

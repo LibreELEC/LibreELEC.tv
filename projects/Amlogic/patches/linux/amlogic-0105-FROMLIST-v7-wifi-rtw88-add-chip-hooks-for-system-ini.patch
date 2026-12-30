@@ -1,7 +1,7 @@
 From 1dbce48aa9e3a52c3ee81ba01eda70e08424ca90 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:58 +0100
-Subject: [PATCH 105/252] FROMLIST(v7): wifi: rtw88: add chip hooks for system
+Subject: [PATCH 105/259] FROMLIST(v7): wifi: rtw88: add chip hooks for system
  init, firmware download, and TRX init
 
 Add init_system_cfg, download_fw, and init_trx_cfg callbacks to

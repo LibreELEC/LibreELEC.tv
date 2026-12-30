@@ -1,7 +1,7 @@
 From 08d42e7f78895abb35f46e5798f13006ca9b2131 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Thu, 9 Feb 2023 10:11:39 +0000
-Subject: [PATCH 117/252] WIP: arm64: dts: meson-gxm-tx9-pro: support the fd628
+Subject: [PATCH 117/259] WIP: arm64: dts: meson-gxm-tx9-pro: support the fd628
  display
 
 The TX9-Pro has an FD628 display. Add support using the tm166xx

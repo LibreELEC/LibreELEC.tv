@@ -1,7 +1,7 @@
 From 96bd19f2b6dd57a8da1eba168993a1e8b44d8e1a Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:35 -0700
-Subject: [PATCH 154/252] staging: media: meson: vdec: remove the driver
+Subject: [PATCH 154/259] staging: media: meson: vdec: remove the driver
 
 Remove the staging decoder to make room for the Amlogic platform
 driver and its stateless request API.

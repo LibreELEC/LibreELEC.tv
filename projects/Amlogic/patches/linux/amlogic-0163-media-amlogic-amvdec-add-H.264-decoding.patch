@@ -1,7 +1,7 @@
 From 85af84b6327cbeac8d75e334b5cde72106399030 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:46 -0700
-Subject: [PATCH 163/252] media: amlogic: amvdec: add H.264 decoding
+Subject: [PATCH 163/259] media: amlogic: amvdec: add H.264 decoding
 
 Decode frame-based H.264 slice requests with multi-instance firmware.
 Validate SPS/PPS and slice syntax, synthesize in-band headers and build

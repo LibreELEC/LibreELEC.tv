@@ -1,0 +1,113 @@
+From a76cdfc699c13bf91cd3b7a79b040ff3305eb109 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 18:17:57 +0100
+Subject: [PATCH 172/259] fixup! media: amlogic: amvdec: add VP9 decoding
+
+The motion compensation reference cache of the HEVC core holds two
+reference pictures. The driver always programmed LAST and GOLDEN, the
+first two entries of the reference table. They are often the same
+picture, and then ALTREF, the other half of most compound predictions,
+was not cached at all.
+
+Do what the vendor driver does by default (config_mcrcc_axi_hw_new in
+vvp9.c): of the references that name distinct pictures, cache the two
+closest to the current picture in decode order.
+
+Measured on GXM (S912, core at 666.67 MHz), mean time in the core per
+picture, YouTube VP9 streams:
+- 4K60, NV12 output:        17.30 ms -> 16.13 ms
+- 1080p60, NV12 output:      4.11 ms ->  3.96 ms
+- 4K60, compressed output:  12.67 ms -> 12.63 ms
+---
+ .../media/platform/amlogic/amvdec/codec_vp9.c | 42 +++++++++++++++----
+ 1 file changed, 33 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_vp9.c b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+index e4f3ee4ca6a1..d2ebab79028a 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_vp9.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_vp9.c
+@@ -390,6 +390,7 @@ struct vp9_frame {
+ 	u32 input_end;
+ 	unsigned int width;
+ 	unsigned int height;
++	u32 decode_idx;
+ };
+ 
+ struct codec_vp9 {
+@@ -425,6 +426,7 @@ struct codec_vp9 {
+ 	u32 frames_num;
+ 
+ 	struct vp9_frame *frame_refs[REFS_PER_FRAME];
++	u32 decode_count;
+ 
+ 	u32 lcu_total;
+ 
+@@ -946,14 +948,17 @@ static int codec_vp9_stop(struct amvdec_session *sess)
+ }
+ 
+ /*
+- * Program LAST & GOLDEN frames into the motion compensation reference cache
+- * controller
++ * Program the two distinct references closest in decode order into the
++ * motion compensation reference cache controller
+  */
+ static void codec_vp9_set_mcrcc(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+ 	struct codec_vp9 *vp9 = sess->priv;
+-	u32 val;
++	u32 canvas[REFS_PER_FRAME];
++	u32 dist[REFS_PER_FRAME];
++	unsigned int first = 0, second = 1;
++	int i, j;
+ 
+ 	/* Reset mcrcc */
+ 	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL1, 0x2);
+@@ -964,12 +969,30 @@ static void codec_vp9_set_mcrcc(struct amvdec_session *sess)
+ 	}
+ 
+ 	meson_amvdec_write_dos(core, HEVCD_MPP_ANC_CANVAS_ACCCONFIG_ADDR, BIT(1));
+-	val = meson_amvdec_read_dos(core, HEVCD_MPP_ANC_CANVAS_DATA_ADDR) & 0xffff;
+-	val |= (val << 16);
+-	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL2, val);
+-	val = meson_amvdec_read_dos(core, HEVCD_MPP_ANC_CANVAS_DATA_ADDR) & 0xffff;
+-	val |= (val << 16);
+-	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL3, val);
++	for (i = 0; i < REFS_PER_FRAME; i++) {
++		const struct vp9_frame *ref = vp9->frame_refs[i];
++
++		canvas[i] = meson_amvdec_read_dos(core, HEVCD_MPP_ANC_CANVAS_DATA_ADDR) &
++			    0xffff;
++		dist[i] = ref ? abs_diff(ref->decode_idx,
++					 vp9->cur_frame->decode_idx) : U32_MAX;
++		for (j = 0; j < i; j++)
++			if (canvas[j] == canvas[i])
++				dist[i] = U32_MAX;
++	}
++
++	for (i = 1; i < REFS_PER_FRAME; i++)
++		if (dist[i] < dist[first])
++			first = i;
++	second = first ? 0 : 1;
++	for (i = 0; i < REFS_PER_FRAME; i++)
++		if (i != first && dist[i] < dist[second])
++			second = i;
++
++	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL2,
++			       canvas[first] | (canvas[first] << 16));
++	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL3,
++			       canvas[second] | (canvas[second] << 16));
+ 
+ 	/* Enable mcrcc progressive-mode */
+ 	meson_amvdec_write_dos(core, HEVCD_MCRCC_CTL1, 0xff0);
+@@ -1376,6 +1399,7 @@ static struct vp9_frame *codec_vp9_get_new_frame(struct amvdec_session *sess)
+ 
+ 	new_frame->vbuf = vbuf;
+ 	new_frame->index = vbuf->vb2_buf.index;
++	new_frame->decode_idx = vp9->decode_count++;
+ 	/*
+ 	 * intra_only is coded only for hidden pictures (VP9 6.2). Ignore the RPM
+ 	 * bit for shown pictures.
+-- 
+2.43.0
+

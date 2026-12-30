@@ -1,7 +1,7 @@
 From b35c54fbbf33b3dc1836c5b2683ea30df4dccb4d Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 24 Jun 2026 12:22:22 +0000
-Subject: [PATCH 124/252] WIP: arm64: dts: amlogic: add Odroid-C2 HiFi-Shield2
+Subject: [PATCH 124/259] WIP: arm64: dts: amlogic: add Odroid-C2 HiFi-Shield2
  board
 
 Add a board variant for the Hardkernel HiFi-Shield2 mezzanine on the

@@ -1,7 +1,7 @@
 From 8b8565c84e857688af85b036c916cd4f4ce4b070 Mon Sep 17 00:00:00 2001
 From: royka1 <royka1@users.noreply.github.com>
 Date: Sat, 12 Dec 2026 03:31:26 +0100
-Subject: [PATCH 162/252] fixup! media: amlogic: amvdec: add MPEG-2 decoding
+Subject: [PATCH 162/259] fixup! media: amlogic: amvdec: add MPEG-2 decoding
 
 A request whose picture never raises the mailbox interrupt was only
 reported by the job watch: no later job could run, so playback froze until

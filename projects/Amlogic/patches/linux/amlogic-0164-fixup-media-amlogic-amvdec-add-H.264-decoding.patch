@@ -1,7 +1,7 @@
 From ece47c581a6734697ea94fece441b163f135c328 Mon Sep 17 00:00:00 2001
 From: Andreas Baierl <ichgeh@imkreisrum.de>
 Date: Fri, 6 Nov 2026 18:06:51 +0100
-Subject: [PATCH 164/252] fixup! media: amlogic: amvdec: add H.264 decoding
+Subject: [PATCH 164/259] fixup! media: amlogic: amvdec: add H.264 decoding
 
 media: amlogic: amvdec: h264: abort on an unexpected status of a frame
 

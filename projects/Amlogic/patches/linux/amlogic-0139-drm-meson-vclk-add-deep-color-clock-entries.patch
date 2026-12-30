@@ -1,7 +1,7 @@
 From 443d7ce8977f53be015785889141880bd11f8913 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 139/252] drm/meson: vclk: add deep color clock entries
+Subject: [PATCH 139/259] drm/meson: vclk: add deep color clock entries
 
 Deep color runs the TMDS character rate at 1.25x (10-bit) or 1.5x
 (12-bit) the pixel clock, which the fractional vid_pll dividers can

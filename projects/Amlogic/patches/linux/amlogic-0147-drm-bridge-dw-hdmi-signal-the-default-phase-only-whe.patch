@@ -1,7 +1,7 @@
 From cf44e1a3c3351243131eee417cc2258274cae0bb Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 26 Sep 2026 16:14:57 +0000
-Subject: [PATCH 147/252] drm/bridge: dw-hdmi: signal the default phase only
+Subject: [PATCH 147/259] drm/bridge: dw-hdmi: signal the default phase only
  when it holds
 
 The packetizer always sets IDEFAULT_PHASE, which asserts Default_Phase

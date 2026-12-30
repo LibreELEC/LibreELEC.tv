@@ -1,7 +1,7 @@
 From f5ad4e0169adff1b5a44422ce47e9a1c20dd822c Mon Sep 17 00:00:00 2001
 From: Sean Anderson <sanderson@brivo.com>
 Date: Tue, 29 Sep 2026 04:34:00 +0000
-Subject: [PATCH 091/252] FROMLIST(v1): arm64: dts: amlogic: meson-s4: Set
+Subject: [PATCH 091/259] FROMLIST(v1): arm64: dts: amlogic: meson-s4: Set
  stdout-path to uart_b
 
 If stdout-path is not set then bootloaders such as U-Boot may fail to

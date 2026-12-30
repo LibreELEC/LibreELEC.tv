@@ -1,7 +1,7 @@
 From dbb267a54ac9927a0428e4f33e9a7ee87ca6e964 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:46:00 +0100
-Subject: [PATCH 107/252] FROMLIST(v7): wifi: rtw88: sdio: add chip hooks and
+Subject: [PATCH 107/259] FROMLIST(v7): wifi: rtw88: sdio: add chip hooks and
  central register scrambling
 
 Add optional chip ops hooks for SDIO register address translation, TX

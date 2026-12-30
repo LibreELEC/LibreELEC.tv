@@ -1,0 +1,70 @@
+From cc78dd6d5b6f8f9c7a014e8206f92fdb0a2c059e Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 01:55:29 +0100
+Subject: [PATCH 169/259] fixup! media: amlogic: amvdec: add HEVC decoding
+
+The HEVC core finds its frame buffers through an address table indexed
+by capture buffer. With imported DMABUFs the table is written from the
+buffers of one job: its destination, its references and whatever is on
+the ready queue. A later job only had its destination checked against
+the table. If that buffer was still in the table from an earlier job,
+the table was left alone, and a reference that was not part of the
+earlier job kept the filler address: the core predicted from another
+picture, without any error.
+
+MMAP queues are not affected, their table always holds every buffer.
+It shows with a client that queues one imported capture buffer per
+request and keeps references that were decoded long ago.
+
+Check the references of the job as well, and rewrite the table when one
+of them is missing or has moved.
+---
+ .../amlogic/amvdec/codec_hevc_common.c        | 25 ++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/amlogic/amvdec/codec_hevc_common.c b/drivers/media/platform/amlogic/amvdec/codec_hevc_common.c
+index 44944b70fc50..bb73372083f4 100644
+--- a/drivers/media/platform/amlogic/amvdec/codec_hevc_common.c
++++ b/drivers/media/platform/amlogic/amvdec/codec_hevc_common.c
+@@ -776,6 +776,28 @@ static dma_addr_t codec_hevc_anc_y_addr(struct amvdec_session *sess,
+ 		comm->mmu_header_paddr[idx] : comm->fbc_buffer_paddr[idx];
+ }
+ 
++static bool codec_hevc_refs_mapped(struct amvdec_session *sess,
++				   struct codec_hevc_common *comm, int is_10bit)
++{
++	unsigned int i;
++
++	if (!meson_amvdec_request_jobs(sess))
++		return true;
++
++	for (i = 0; i < ARRAY_SIZE(sess->request_job.refs); i++) {
++		struct vb2_buffer *ref = sess->request_job.refs[i];
++
++		if (!ref || ref->index >= MAX_REF_PIC_NUM)
++			continue;
++		if (!comm->anc_y_paddr[ref->index] ||
++		    comm->anc_y_paddr[ref->index] !=
++		    codec_hevc_anc_y_addr(sess, comm, ref, is_10bit))
++			return false;
++	}
++
++	return true;
++}
++
+ int meson_amvdec_codec_hevc_ensure_frame_buffer(struct amvdec_session *sess,
+ 				   struct codec_hevc_common *comm,
+ 				   struct vb2_buffer *vb, int is_10bit)
+@@ -787,7 +809,8 @@ int meson_amvdec_codec_hevc_ensure_frame_buffer(struct amvdec_session *sess,
+ 
+ 	if (codec_hevc_frame_buffer_backed(sess, comm, idx, is_10bit) &&
+ 	    comm->anc_y_paddr[idx] &&
+-	    comm->anc_y_paddr[idx] == codec_hevc_anc_y_addr(sess, comm, vb, is_10bit))
++	    comm->anc_y_paddr[idx] == codec_hevc_anc_y_addr(sess, comm, vb, is_10bit) &&
++	    codec_hevc_refs_mapped(sess, comm, is_10bit))
+ 		return 0;
+ 
+ 	/* Allocate missing backing for capture buffers added after session setup. */
+-- 
+2.43.0
+

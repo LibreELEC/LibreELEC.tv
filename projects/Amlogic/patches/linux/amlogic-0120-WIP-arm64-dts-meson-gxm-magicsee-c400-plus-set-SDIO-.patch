@@ -1,7 +1,7 @@
 From 533b133df6c2dd6242a1b7e9c94007d5a7980fad Mon Sep 17 00:00:00 2001
 From: Josema <jomadeto@gmail.com>
 Date: Sat, 26 Dec 2026 11:19:25 +0100
-Subject: [PATCH 120/252] WIP: arm64: dts: meson-gxm-magicsee-c400-plus: set
+Subject: [PATCH 120/259] WIP: arm64: dts: meson-gxm-magicsee-c400-plus: set
  SDIO to 50MHz
 
 Limit the SDIO interface used by the QCA9377 WiFi module to 50MHz, as

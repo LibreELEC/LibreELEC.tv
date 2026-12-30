@@ -1,7 +1,7 @@
 From e3ea56ca79fa7ade65b6e98591ecadd5659a5b03 Mon Sep 17 00:00:00 2001
 From: Jonas Karlman <jonas@kwiboo.se>
 Date: Mon, 18 May 2026 18:01:47 +0000
-Subject: [PATCH 052/252] FROMLIST(v7): drm: bridge: dw_hdmi: Remove
+Subject: [PATCH 052/259] FROMLIST(v7): drm: bridge: dw_hdmi: Remove
  cec_notifier_mutex
 
 With CEC phys addr invalidation moved away from the irq handler there is

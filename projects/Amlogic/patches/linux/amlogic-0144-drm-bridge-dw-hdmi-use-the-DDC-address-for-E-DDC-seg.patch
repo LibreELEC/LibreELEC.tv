@@ -1,7 +1,7 @@
 From 3f2b12e51916e522b24748a3cbd49cb178129d6d Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Sat, 26 Sep 2026 16:13:24 +0000
-Subject: [PATCH 144/252] drm/bridge: dw-hdmi: use the DDC address for E-DDC
+Subject: [PATCH 144/259] drm/bridge: dw-hdmi: use the DDC address for E-DDC
  segment reads
 
 An E-DDC read of EDID block 2 or higher starts with a write of the

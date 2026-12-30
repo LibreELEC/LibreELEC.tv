@@ -1,7 +1,7 @@
 From 3b2a5a4db2516e7c92f25b1f30ce49c939a05846 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:54 -0700
-Subject: [PATCH 167/252] media: amlogic: amvdec: add HEVC decoding
+Subject: [PATCH 167/259] media: amlogic: amvdec: add HEVC decoding
 
 Decode HEVC slice requests with synthesized headers, short-term reference
 sets and timestamp-resolved DPB entries. Validate coded geometry, tiles

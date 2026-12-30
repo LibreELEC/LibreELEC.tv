@@ -1,7 +1,7 @@
 From 17e22a49dc6114f91fcb6b47899f3bcab5ad1d36 Mon Sep 17 00:00:00 2001
 From: royka1 <royka1@users.noreply.github.com>
 Date: Sat, 12 Dec 2026 04:59:35 +0100
-Subject: [PATCH 168/252] fixup! media: amlogic: amvdec: add HEVC decoding
+Subject: [PATCH 168/259] fixup! media: amlogic: amvdec: add HEVC decoding
 
 The HEVC stall watchdog is armed when a slice is kicked or a parked
 request is resumed, and the interrupt disarms it. Two waits escaped it:

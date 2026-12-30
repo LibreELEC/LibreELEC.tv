@@ -1,7 +1,7 @@
 From 8787de4aea089eb035f791163504e3afb5eb5b0c Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 131/252] drm/bridge: dw-hdmi: honour the connector colorspace
+Subject: [PATCH 131/259] drm/bridge: dw-hdmi: honour the connector colorspace
  in the AVI infoframe
 
 The AVI infoframe colorimetry is derived from the output encoding and

@@ -1,7 +1,7 @@
 From b09648282a968ce588c8357f1309a0fef84cdd43 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 133/252] drm/bridge: dw-hdmi: add dw_hdmi_get_tmds_clock()
+Subject: [PATCH 133/259] drm/bridge: dw-hdmi: add dw_hdmi_get_tmds_clock()
 
 Platform PHY code selects band and swing settings by TMDS character
 rate, which differs from the pixel clock for deep color and YUV420

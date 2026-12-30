@@ -1,7 +1,7 @@
 From 018ae632651b9ff2c771a1ea7ec9666b15668ea9 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 24 Jun 2026 12:14:24 +0000
-Subject: [PATCH 122/252] WIP: arm64: dts: amlogic: split Odroid-C2 board into
+Subject: [PATCH 122/259] WIP: arm64: dts: amlogic: split Odroid-C2 board into
  a .dtsi
 
 Split Odroid-C2 into a dtsi and minimal dts containing only the audio

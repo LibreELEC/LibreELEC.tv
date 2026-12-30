@@ -1,7 +1,7 @@
 From a9facb3f3fe8993ac631ef1754d21459fd4f0a59 Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Sat, 26 Sep 2026 09:14:35 -0700
-Subject: [PATCH 155/252] media: uapi: add the Amlogic AM21B and AM21C
+Subject: [PATCH 155/259] media: uapi: add the Amlogic AM21B and AM21C
  compressed formats
 
 Describe the single-plane Amlogic framebuffer-compressed formats: AM21C,

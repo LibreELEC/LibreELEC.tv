@@ -1,7 +1,7 @@
 From b02d63564ffc8de648237ac6c2a9485ccda42078 Mon Sep 17 00:00:00 2001
 From: Christian Hewitt <christianshewitt@gmail.com>
 Date: Wed, 11 Jun 2025 11:47:31 +0000
-Subject: [PATCH 118/252] WIP: arm64: dts: meson-g12a-x96-max: support the
+Subject: [PATCH 118/259] WIP: arm64: dts: meson-g12a-x96-max: support the
  fd628 display
 
 The X96-Max has an FD628 display. Add support using the tm166xx

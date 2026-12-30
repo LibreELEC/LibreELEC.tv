@@ -1,7 +1,7 @@
 From f4d09bf17673c86f39ed16e88978267c3826c10d Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 136/252] drm/meson: vclk: bound the G12A HDMI PLL lock retries
+Subject: [PATCH 136/259] drm/meson: vclk: bound the G12A HDMI PLL lock retries
 
 The G12A HDMI PLL is reset until it reports lock. If the analog
 settings do not suit the requested VCO the loop never ends and the

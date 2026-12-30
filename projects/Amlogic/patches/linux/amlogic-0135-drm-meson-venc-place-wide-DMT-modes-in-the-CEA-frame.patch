@@ -1,7 +1,7 @@
 From 9970ae2db96253489d003cac0975d4430cfb42ef Mon Sep 17 00:00:00 2001
 From: Gus Bourg <gus@bourg.net>
 Date: Wed, 2 Sep 2026 17:30:00 -0700
-Subject: [PATCH 135/252] drm/meson: venc: place wide DMT modes in the CEA
+Subject: [PATCH 135/259] drm/meson: venc: place wide DMT modes in the CEA
  frame phase
 
 Non-CEA modes wider than 1920 pixels scan out horizontally wrapped when

@@ -1,7 +1,7 @@
 From 6001fab26fa0e32c9196dc68866c589d83df15c8 Mon Sep 17 00:00:00 2001
 From: Ronald Claveau <linux-kernel-dev@aliel.fr>
 Date: Thu, 1 Oct 2026 18:55:35 +0200
-Subject: [PATCH 089/252] FROMLIST(v4): pwm: meson: Add optional bus clock for
+Subject: [PATCH 089/259] FROMLIST(v4): pwm: meson: Add optional bus clock for
  S4 PWM
 
 On some SoCs (e.g. T7), the PWM controller has a system clock that must

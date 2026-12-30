@@ -1,7 +1,7 @@
 From 315286ce99722a0442367282e3b742b43acff968 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 22:45:54 +0100
-Subject: [PATCH 100/252] FROMLIST(v7): wifi: rtw88: preserve upper REG_RRSR
+Subject: [PATCH 100/259] FROMLIST(v7): wifi: rtw88: preserve upper REG_RRSR
  bits in rtw_phy_rrsr_update
 
 rtw_phy_rrsr_update() currently writes all 32 bits of REG_RRSR during

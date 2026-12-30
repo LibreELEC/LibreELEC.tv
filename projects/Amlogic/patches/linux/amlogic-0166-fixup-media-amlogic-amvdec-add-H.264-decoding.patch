@@ -1,7 +1,7 @@
 From 2aa0f3c19354075c80caea6cfb4698dab7d47d8e Mon Sep 17 00:00:00 2001
 From: royka1 <royka1@users.noreply.github.com>
 Date: Sat, 12 Dec 2026 03:42:19 +0100
-Subject: [PATCH 166/252] fixup! media: amlogic: amvdec: add H.264 decoding
+Subject: [PATCH 166/259] fixup! media: amlogic: amvdec: add H.264 decoding
 
 An H.264 picture whose firmware stops interrupting never finishes its
 job: no later job can run and only the job watch notices.

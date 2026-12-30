@@ -1,7 +1,7 @@
 From 7585d58da3948b1b18ef36297903b5739d1490a7 Mon Sep 17 00:00:00 2001
 From: Alex Novak <alx.linux.dev@gmail.com>
 Date: Sat, 26 Dec 2026 23:12:50 +0100
-Subject: [PATCH 109/252] FROMLIST(v7): wifi: rtw88: add 8189e chip core
+Subject: [PATCH 109/259] FROMLIST(v7): wifi: rtw88: add 8189e chip core
 
 Add the core RTL8189E chip driver for S9082C (bit-scrambled 8189ES
 derivative), reusing rtw8723x common helpers for efuse parsing,
