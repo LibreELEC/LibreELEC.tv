@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roy Kaandorp <roykaandorp@gmail.com>
+Date: Thu, 31 Dec 2026 12:00:00 +0100
+Subject: [PATCH] DVDVideoCodecDRMPRIME: find bwdif after the hardware pass
+
+FilterTest() goes through the list of filters twice: first for a hardware
+deinterlacer, then for bwdif. Both passes share one iterator, which the
+first pass leaves at the end of the list, so the second pass never sees a
+filter. bwdif is only found when hardware deinterlacing is switched off
+in the settings. With the default setting, interlaced video is shown
+without deinterlacing if no hardware deinterlacer takes it.
+
+Start each pass at the first filter.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
+@@ -692,7 +692,6 @@
+ void CDVDVideoCodecDRMPRIME::FilterTest()
+ {
+   const AVFilter* filter;
+-  void* opaque{};
+ 
+   m_deintFilterName.clear();
+ 
+@@ -703,6 +702,9 @@
+ 
+   for (int i = hw ? 0 : 1; i < 2; i++)
+   {
++    // start each pass at the first filter
++    void* opaque{};
++
+     while ((filter = av_filter_iterate(&opaque)) != nullptr)
+     {
+       std::string name(filter->name);
