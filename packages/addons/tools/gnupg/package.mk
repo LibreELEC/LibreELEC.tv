@@ -2,7 +2,7 @@
 # Copyright (C) 2026-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="gnupg"
-PKG_REV="2"
+PKG_REV="3"
 PKG_VERSION="2.5.25"
 PKG_SHA256="cb92f9dd4815d2206682a0eb93e9dec884cf9bcead374ae6a7ca91df9f250091"
 PKG_LICENSE="GPL-3.0-or-later"
