@@ -30,7 +30,7 @@ have to be set before init and works on every supported libavfilter.
  1 file changed, 10 insertions(+), 3 deletions(-)
 
 diff --git a/src/transcoding/transcode/context.c b/src/transcoding/transcode/context.c
-index ef1ea10..7833ae4 100644
+index e453300..e9b72f8 100644
 --- a/src/transcoding/transcode/context.c
 +++ b/src/transcoding/transcode/context.c
 @@ -599,10 +599,10 @@ tvh_context_open_filters(TVHContext *self,

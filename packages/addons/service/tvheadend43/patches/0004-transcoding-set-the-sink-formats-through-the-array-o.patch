@@ -62,7 +62,7 @@ index 6c61198..0466bdd 100644
      av_channel_layout_describe(&self->oavctx->ch_layout, ch_layout, sizeof(ch_layout));
      
 diff --git a/src/transcoding/transcode/context.c b/src/transcoding/transcode/context.c
-index 7833ae4..f8fb754 100644
+index e9b72f8..0075901 100644
 --- a/src/transcoding/transcode/context.c
 +++ b/src/transcoding/transcode/context.c
 @@ -110,6 +110,9 @@ _context_filters_apply_sink_options(TVHContext *self, va_list ap)
