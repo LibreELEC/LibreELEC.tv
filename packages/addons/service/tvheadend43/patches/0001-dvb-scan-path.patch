@@ -8,10 +8,10 @@ Subject: [PATCH] dvb scan path
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/src/input/mpegts/scanfile.c b/src/input/mpegts/scanfile.c
-index df8a8fbb6..6397dd359 100644
+index 794ce388b..72dc3456f 100644
 --- a/src/input/mpegts/scanfile.c
 +++ b/src/input/mpegts/scanfile.c
-@@ -922,7 +922,7 @@ scanfile_init ( const char *muxconf_path, int lock )
+@@ -932,7 +932,7 @@ scanfile_init ( const char *muxconf_path, int lock )
  #elif defined(PLATFORM_FREEBSD)
      path = "/usr/local/share/dtv-scan-tables";
  #else

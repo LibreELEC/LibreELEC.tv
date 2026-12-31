@@ -2,8 +2,8 @@
 # Copyright (C) 2023-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="libimobiledevice-glue"
-PKG_VERSION="1.3.3"
-PKG_SHA256="920ce01382a32695f49b23292b4979a03f0afd16c58e8755d8b7f41804acc1a9"
+PKG_VERSION="1.4.0"
+PKG_SHA256="45904c8efa24e94f2dec1a13bb157daf894c76719d791b9ec12767eb1487a23b"
 PKG_LICENSE="LGPL-2.1-or-later"
 PKG_SITE="http://www.libimobiledevice.org"
 PKG_URL="https://github.com/libimobiledevice/libimobiledevice-glue/releases/download/${PKG_VERSION}/libimobiledevice-glue-${PKG_VERSION}.tar.bz2"

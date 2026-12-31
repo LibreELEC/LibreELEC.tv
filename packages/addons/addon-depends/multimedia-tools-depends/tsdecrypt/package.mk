@@ -3,8 +3,8 @@
 # Copyright (C) 2019-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="tsdecrypt"
-PKG_VERSION="f4876e84cf1866645f84b93f830af67193c85f69"
-PKG_SHA256="084704d2b121f0fbbe5e5960bb50fbc11695b1cfcd65ebab24b1bf58cfebb38f"
+PKG_VERSION="3fdac748e38357a17aa36f620a25baea39ceaa8b"
+PKG_SHA256="e13145c6a53a5564f07793d1c4c3f8f29aa7c8f7a3e7090cc0f0df53ca57db75"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://georgi.unixsol.org/programs/tsdecrypt/"
 PKG_URL="https://github.com/gfto/tsdecrypt/archive/${PKG_VERSION}.tar.gz"

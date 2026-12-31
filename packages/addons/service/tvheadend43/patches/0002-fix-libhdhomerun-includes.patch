@@ -23,7 +23,7 @@ index 38cc76c9b..30e63e52e 100755
        LDFLAGS="$LDFLAGS -lhdhomerun"
      fi
 diff --git a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
-index f8914d61b..aa08865dc 100644
+index 1dcbe5bac..7a1d2441a 100644
 --- a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
 +++ b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
 @@ -17,7 +17,7 @@
@@ -34,9 +34,9 @@ index f8914d61b..aa08865dc 100644
 +#include "hdhomerun.h"
  
  #include "tvheadend.h"
- #include "input.h"
+ #include "access.h"
 diff --git a/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c b/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
-index fea8b293d..948387aea 100644
+index 963218b49..fb2522f48 100644
 --- a/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
 +++ b/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
 @@ -17,7 +17,7 @@

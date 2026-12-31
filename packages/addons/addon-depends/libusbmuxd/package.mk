@@ -16,10 +16,11 @@ PKG_CONFIGURE_OPTS_TARGET="ac_cv_func_malloc_0_nonnull=yes \
                            --enable-static \
                            --disable-shared"
 
-configure_package() {
-  # if using a git hash as a package version - set RELEASE_VERSION
-  if [ -f ${PKG_BUILD}/NEWS ]; then
-    export RELEASE_VERSION="$(sed -n '1,/RE/s/Version \(.*\)/\1/p' ${PKG_BUILD}/NEWS)-git-${PKG_VERSION:0:7}"
+post_unpack() {
+  # if using a git hash as a package version - set the version
+  if [ ! -f ${PKG_BUILD}/.tarball-version ]; then
+    echo "$(sed -n '1,/RE/s/Version \(.*\)/\1/p' ${PKG_BUILD}/NEWS | head -n1)-git-${PKG_VERSION:0:7}" \
+      >${PKG_BUILD}/.tarball-version
   fi
 }
 

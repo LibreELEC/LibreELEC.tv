@@ -2,9 +2,9 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="usbmuxd"
-PKG_VERSION="78a75a31a6c016782a7aeb82cc14b331a7adbc83"
-PKG_SHA256="4026b417ae50000ea9f885f66ccfb27a959d16ba1c4da3bd9595261afef12a60"
-PKG_REV="3"
+PKG_VERSION="362d747bf7cb63b68900729a62452df9d1a49e68"
+PKG_SHA256="9a4c902499c213482889a022012d8b7924ac695a4034fb0b585f0703e5ba06fa"
+PKG_REV="4"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-only OR GPL-3.0-only"
 PKG_SITE="http://www.libimobiledevice.org"
@@ -24,10 +24,11 @@ PKG_DISCLAIMER="Additional data charges may occur. The LibreELEC team doesn't ta
 PKG_CONFIGURE_OPTS_TARGET="ac_cv_func_malloc_0_nonnull=yes \
                            ac_cv_func_realloc_0_nonnull=yes"
 
-configure_package() {
-  # if using a git hash as a package version - set RELEASE_VERSION
-  if [ -f ${PKG_BUILD}/NEWS ]; then
-    export RELEASE_VERSION="$(sed -n '1,/RE/s/Version \(.*\)/\1/p' ${PKG_BUILD}/NEWS)-git-${PKG_VERSION:0:7}"
+post_unpack() {
+  # if using a git hash as a package version - set the version
+  if [ ! -f ${PKG_BUILD}/.tarball-version ]; then
+    echo "$(sed -n '1,/RE/s/Version \(.*\)/\1/p' ${PKG_BUILD}/NEWS | head -n1)-git-${PKG_VERSION:0:7}" \
+      >${PKG_BUILD}/.tarball-version
   fi
 }
 
