@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?St=C3=A9phane=20ANCELOT?= <sancelot88@gmail.com>
+Date: Fri, 1 Jan 2027 19:16:18 +0100
+Subject: [PATCH] libavcodec: v4l2m2m: do not wait when nothing was sent since
+ the flush
+
+Since "v4l2m2m: implement flush", a player can drain the decoder, flush
+it, and go on with new packets. Kodi does this on every seek. When a
+second seek comes before the first new packet, the decoder is drained
+although the driver got nothing since the flush.
+
+There is no packet in the OUTPUT queue, so the driver has nothing to
+finish. But the CAPTURE buffers are still queued, so
+v4l2_dequeue_v4l2buf() does not see that the drain is over, and poll()
+waits for a picture with no time limit. With meson-vdec the call never
+returns.
+
+Remember whether a packet was sent since the last flush. If not, return
+AVERROR_EOF at once.
+---
+ libavcodec/v4l2_m2m.h     | 1 +
+ libavcodec/v4l2_m2m_dec.c | 9 +++++++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
+index 7b020e2..fc5318a 100644
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -57,6 +57,7 @@ typedef struct V4L2m2mContext {
+ 
+     /* null frame/packet received */
+     int draining;
++    int packet_sent; /* since the last flush */
+     AVPacket buf_pkt;
+ 
+     /* Reference to a frame. Only used during encoding */
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 3d6a3a5..2915505 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -166,10 +166,18 @@ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+     if (s->draining)
+         goto dequeue;
+ 
++    /* nothing was sent since the last flush: the driver has nothing to finish,
++     * and waiting for its end of stream would block a player that seeks twice */
++    if (!s->buf_pkt.size && !s->packet_sent)
++        return AVERROR_EOF;
++
+     ret = ff_v4l2_context_enqueue_packet(output, &s->buf_pkt);
+     if (ret < 0 && ret != AVERROR(EAGAIN))
+         goto fail;
+ 
++    if (!ret)
++        s->packet_sent = 1;
++
+     /* if EAGAIN don't unref packet and try to enqueue in the next iteration */
+     if (ret != AVERROR(EAGAIN))
+         av_packet_unref(&s->buf_pkt);
+@@ -291,6 +299,7 @@ static void v4l2_decode_flush(AVCodecContext *avctx)
+         av_log(avctx, AV_LOG_ERROR, "VIDIOC_DECODER_CMD start error: %d\n", errno);
+ 
+     s->draining = 0;
++    s->packet_sent = 0;
+     output->done = 0;
+     capture->done = 0;
+ }
+-- 
+2.43.0
+
