@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?St=C3=A9phane=20ANCELOT?= <sancelot88@gmail.com>
+Date: Fri, 1 Jan 2027 22:19:14 +0100
+Subject: [PATCH] libavcodec: v4l2m2m: drop the waiting packet in a flush
+
+When the OUTPUT queue is full, v4l2_receive_frame() keeps the packet in
+s->buf_pkt to send it later. The flush did not drop it. After a seek, the
+decoder then got a packet from before the seek first.
+
+Seen with HEVC 4K on meson-vdec: this packet comes before the key frame,
+the decoder does not start, and playback stays frozen.
+
+Drop the packet in the flush.
+---
+ libavcodec/v4l2_m2m_dec.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 2915505..658c838 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -298,6 +298,8 @@ static void v4l2_decode_flush(AVCodecContext *avctx)
+     if (ret < 0)
+         av_log(avctx, AV_LOG_ERROR, "VIDIOC_DECODER_CMD start error: %d\n", errno);
+ 
++    /* a packet that waited for room is from before the seek too */
++    av_packet_unref(&s->buf_pkt);
+     s->draining = 0;
+     s->packet_sent = 0;
+     output->done = 0;
+-- 
+2.43.0
+
