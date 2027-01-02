@@ -601,6 +601,23 @@ progress.width = 80
 END
 }
 
+meson_builtin_options() {
+  python3 - "$1" <<'PY'
+import os
+import sys
+
+prefix = "TARGET_" if sys.argv[1] == "target" else ""
+
+for option, variable in (
+    ("c_args", "CFLAGS"),
+    ("c_link_args", "LDFLAGS"),
+    ("cpp_args", "CXXFLAGS"),
+    ("cpp_link_args", "LDFLAGS"),
+):
+    print(f"{option} = {os.getenv(prefix + variable).split()}")
+PY
+}
+
 create_meson_conf_host() {
   local properties
   properties="PKG_MESON_PROPERTIES_${1^^}"
@@ -628,10 +645,7 @@ cpu = '${MACHINE_HARDWARE_NAME}'
 endian = 'little'
 
 [built-in options]
-$(python3 -c "import os; print('c_args = {}'.format([x for x in os.getenv('CFLAGS').split()]))")
-$(python3 -c "import os; print('c_link_args = {}'.format([x for x in os.getenv('LDFLAGS').split()]))")
-$(python3 -c "import os; print('cpp_args = {}'.format([x for x in os.getenv('CXXFLAGS').split()]))")
-$(python3 -c "import os; print('cpp_link_args = {}'.format([x for x in os.getenv('LDFLAGS').split()]))")
+$(meson_builtin_options host)
 
 [properties]
 root = '${TOOLCHAIN}'
@@ -672,10 +686,7 @@ cpu = '$TARGET_SUBARCH'
 endian = 'little'
 
 [built-in options]
-$(python3 -c "import os; print('c_args = {}'.format([x for x in os.getenv('TARGET_CFLAGS').split()]))")
-$(python3 -c "import os; print('c_link_args = {}'.format([x for x in os.getenv('TARGET_LDFLAGS').split()]))")
-$(python3 -c "import os; print('cpp_args = {}'.format([x for x in os.getenv('TARGET_CXXFLAGS').split()]))")
-$(python3 -c "import os; print('cpp_link_args = {}'.format([x for x in os.getenv('TARGET_LDFLAGS').split()]))")
+$(meson_builtin_options target)
 
 [properties]
 ipc_rmid_deferred_release = true
@@ -711,6 +722,7 @@ reset_pkg_vars() {
   PKG_ARCH="any"
   PKG_LICENSE="unknown"
   PKG_TOOLCHAIN="auto"
+  PKG_BUILD_PRIORITY="0"
   PKG_IS_ADDON="no"
   PKG_PYTHON_VERSION="${DEFAULT_PYTHON_VERSION}"
 }

@@ -12,6 +12,7 @@ PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs 
 PKG_NEED_UNPACK="$(get_pkg_directory heimdal) $(get_pkg_directory e2fsprogs)"
 PKG_LONGDESC="A free SMB / CIFS fileserver and client."
 PKG_BUILD_FLAGS="+lto"
+PKG_BUILD_PRIORITY="10"
 
 configure_package() {
   #PKG_WAF_VERBOSE="-v"
