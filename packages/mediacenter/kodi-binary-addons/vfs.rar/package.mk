@@ -2,9 +2,9 @@
 # Copyright (C) 2017-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="vfs.rar"
-PKG_VERSION="22.0.5-Piers"
-PKG_SHA256="b640feaa5579afbf1ae911eeb47abed78501d2bc2bb177ecc06022da04707181"
-PKG_REV="2"
+PKG_VERSION="22.0.6-Piers"
+PKG_SHA256="9cecb18e274cd4371c80b6af65958e22fee821412dec0bd6fa261430177ff722"
+PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
 PKG_SITE="https://github.com/xbmc/vfs.rar"
