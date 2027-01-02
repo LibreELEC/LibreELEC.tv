@@ -1,0 +1,84 @@
+# Kodi Media Center language file
+# Addon Name: VNC Server (kmsvnc)
+# Addon id: service.kmsvnc
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en_gb\n"
+
+msgctxt "#30000"
+msgid "General"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Share Kodi's screen"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Port"
+msgstr ""
+
+msgctxt "#30003"
+msgid "Ask for a password"
+msgstr ""
+
+msgctxt "#30004"
+msgid "Password"
+msgstr ""
+
+msgctxt "#30005"
+msgid "Let apps that control Kodi pick up the password"
+msgstr ""
+
+msgctxt "#30006"
+msgid "VNC pointer works as"
+msgstr ""
+
+msgctxt "#30007"
+msgid "Mouse"
+msgstr ""
+
+msgctxt "#30008"
+msgid "Touch"
+msgstr ""
+
+msgctxt "#30009"
+msgid "Frames per second"
+msgstr ""
+
+msgctxt "#30011"
+msgid "While on, VNC apps on your network can see Kodi's screen and use it."
+msgstr ""
+
+msgctxt "#30012"
+msgid "VNC apps connect here; 5900 is what they try first."
+msgstr ""
+
+msgctxt "#30013"
+msgid "Without a password, anyone on your network can see and use Kodi's screen."
+msgstr ""
+
+msgctxt "#30014"
+msgid "Made on this box at the first start. Change it here; empty, a new one is made. VNC uses its first 8 characters."
+msgstr ""
+
+msgctxt "#30015"
+msgid "Remote apps that are allowed to control Kodi (like Kinopilot) then connect without typing it. Anything allowed to control Kodi could already do as much."
+msgstr ""
+
+msgctxt "#30016"
+msgid "Mouse: a cursor with buttons and a wheel. Touch: a tap is a touch on the screen."
+msgstr ""
+
+msgctxt "#30017"
+msgid "More is smoother and uses more of the box."
+msgstr ""
+
+msgctxt "#30020"
+msgid "Password"
+msgstr ""
+
+msgctxt "#30021"
+msgid "Advanced"
+msgstr ""

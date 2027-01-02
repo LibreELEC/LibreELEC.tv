@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings version="1">
+  <section id="service.kmsvnc">
+    <category id="general" label="30000">
+      <group id="1">
+        <setting id="enabled" type="boolean" label="30001" help="30011">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="port" type="integer" label="30002" help="30012">
+          <level>0</level>
+          <default>5900</default>
+          <constraints>
+            <minimum>1</minimum>
+            <maximum>65535</maximum>
+          </constraints>
+          <control type="edit" format="integer">
+            <heading>30002</heading>
+          </control>
+        </setting>
+      </group>
+      <group id="2" label="30020">
+        <setting id="use_password" type="boolean" label="30003" help="30013">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="password" type="string" label="30004" help="30014">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <dependencies>
+            <dependency type="enable" setting="use_password">true</dependency>
+          </dependencies>
+          <control type="edit" format="string">
+            <heading>30004</heading>
+          </control>
+        </setting>
+        <setting id="share_password" type="boolean" label="30005" help="30015">
+          <level>0</level>
+          <default>true</default>
+          <dependencies>
+            <dependency type="enable" setting="use_password">true</dependency>
+          </dependencies>
+          <control type="toggle"/>
+        </setting>
+      </group>
+      <group id="3" label="30021">
+        <setting id="pointer" type="string" label="30006" help="30016">
+          <level>1</level>
+          <default>mouse</default>
+          <constraints>
+            <options>
+              <option label="30007">mouse</option>
+              <option label="30008">touch</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="fps" type="integer" label="30009" help="30017">
+          <level>1</level>
+          <default>30</default>
+          <constraints>
+            <minimum>5</minimum>
+            <step>5</step>
+            <maximum>60</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <popup>false</popup>
+          </control>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>
