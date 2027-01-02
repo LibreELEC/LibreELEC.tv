@@ -1,0 +1,67 @@
+From 84c2a2d7d17986e761954e0f916c680cb1811c35 Mon Sep 17 00:00:00 2001
+From: royka1 <397414+royka1@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:29:29 +0100
+Subject: [PATCH 240/240] arm64: dts: amlogic: add the GXL and GXM deinterlacer
+
+Add the deinterlacer to meson-gxl.dtsi, which meson-gxm.dtsi includes, and
+override the compatible on GXM. The vendor kernel declares the same node
+for both: interrupt 46 and the same buffer sizes.
+
+It is enabled on all boards, so the display driver shows the video plane
+through VD2 on them.
+
+Tested on an S912 (GXM) and an S905X (GXL).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/amlogic/meson-gxl.dtsi | 21 +++++++++++++++++++++
+ arch/arm64/boot/dts/amlogic/meson-gxm.dtsi |  4 ++++
+ 2 files changed, 25 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi b/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
+index d0411dd19..ba79a14d9 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl.dtsi
+@@ -74,6 +74,27 @@ crypto: crypto@c883e000 {
+ 			clock-names = "blkmv";
+ 			status = "okay";
+ 		};
++
++		/*
++		 * Deinterlacer. Before G12A its post stage reads the current
++		 * field through the VD1 interface of the display. meson-drm
++		 * shows its video plane through VD2 instead while this node is
++		 * enabled, so the m2m driver can run during playback. One
++		 * interrupt (the vendor "de_irq") signals both stages. No
++		 * clocks: VPU_CLKB is not modelled on GX, and gating the VPU
++		 * interrupt clock, which the display uses without referencing
++		 * it, stops the display's vsync interrupt. GXM overrides the
++		 * compatible.
++		 */
++		di: video-deinterlacer@d0105c00 {
++			compatible = "amlogic,gxl-di";
++			reg = <0x0 0xd0105c00 0x0 0x8400>;
++			interrupts = <GIC_SPI 46 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "pre";
++			power-domains = <&pwrc PWRC_GXBB_VPU_ID>;
++			amlogic,canvas = <&canvas>;
++			amlogic,hhi-sysctrl = <&sysctrl>;
++		};
+ 	};
+ };
+ 
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi b/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
+index 473e564a0..8dcdeef0d 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-gxm.dtsi
+@@ -254,3 +254,7 @@ &usb {
+ &vdec {
+ 	compatible = "amlogic,gxm-vdec", "amlogic,gx-vdec";
+ };
++
++&di {
++	compatible = "amlogic,gxm-di";
++};
+-- 
+2.56.1
+
