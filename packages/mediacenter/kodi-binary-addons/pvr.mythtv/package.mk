@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="pvr.mythtv"
-PKG_VERSION="22.3.19-Piers"
-PKG_SHA256="663dc06e0d5348ea4ea1d1bb23412133c6ec067f8cff629e7ea8d831233b1f44"
+PKG_VERSION="22.3.21-Piers"
+PKG_SHA256="4f9c345ccfd395762aa6c23613d804c884247049570ef0ca3d762da88ea31fa3"
 PKG_REV="1"
 PKG_ARCH="any"
 PKG_LICENSE="GPL-2.0-or-later"
