@@ -1,0 +1,145 @@
+From 79963cd3b718e52936fb83525cce2e550f880a59 Mon Sep 17 00:00:00 2001
+From: Josema <jomadeto@gmail.com>
+Date: Sat, 2 Jan 2027 14:57:32 +0100
+Subject: [PATCH] WIP: arm64: dts: meson-gxm-magicsee-c400-plus: add the DVB
+ frontend
+
+The Magicsee C400 Plus has an Availink AVL6862 demodulator on I2C_C at
+0x14 with a MaxLinear MxL608 tuner at 0x60 (24 MHz crystal) behind its
+I2C repeater, feeding TS input 0 (tsin_a, parallel). Frontend power is
+switched by GPIOAO_6 (active high) and demodulator reset is GPIOZ_2
+(active low).
+
+Enable I2C_C and the demux, describe the frontend power as a fixed
+regulator, and link the demodulator to the demux and the tuner to the
+demodulator with the OF graph.
+
+Signed-off-by: Josema <jomadeto@gmail.com>
+---
+ .../amlogic/meson-gxm-magicsee-c400-plus.dts  | 103 ++++++++++++++++++
+ 1 file changed, 103 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts b/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
+index 0814c57d1..ae8490e0d 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-gxm-magicsee-c400-plus.dts
+@@ -43,6 +43,52 @@ digit@4 {
+ 			};
+ 		};
+ 	};
++
++	lna_pwr: regulator-lna {
++		compatible = "regulator-fixed";
++		regulator-name = "LNA_PWR";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		gpio = <&gpio_ao GPIOAO_5 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++
++	nim_pwr: regulator-nim {
++		compatible = "regulator-fixed";
++		regulator-name = "NIM_PWR";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&gpio_ao GPIOAO_6 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++
++	xtal_mxl: clock-24000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <24000000>;
++	};
++};
++
++&demux {
++	pinctrl-0 = <&tsin_a_parallel_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			demux_ts0: endpoint {
++				remote-endpoint = <&demod_ts>;
++				bus-width = <8>;
++			};
++		};
++	};
+ };
+ 
+ &ethmac {
+@@ -50,6 +96,63 @@ &ethmac {
+ 	phy-handle = <&internal_phy>;
+ };
+ 
++&i2c_C {
++	status = "okay";
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c_c_dv18_pins>;
++	clock-frequency = <100000>;
++
++	demodulator@14 {
++		compatible = "availink,avl6862";
++		reg = <0x14>;
++		reset-gpios = <&gpio GPIOZ_2 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				demod_if: endpoint {
++					remote-endpoint = <&tuner_if>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				demod_ts: endpoint {
++					remote-endpoint = <&demux_ts0>;
++					bus-width = <8>;
++				};
++			};
++		};
++	};
++
++	tuner@60 {
++		compatible = "maxlinear,mxl608";
++		reg = <0x60>;
++		clocks = <&xtal_mxl>;
++		maxlinear,xtal-cap = <31>;
++		vdd-supply = <&nim_pwr>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++
++				tuner_if: endpoint {
++					remote-endpoint = <&demod_if>;
++				};
++			};
++		};
++	};
++};
++
+ &sd_emmc_a {
+ 	max-frequency = <50000000>;
+ };
+-- 
+2.98.0
+
