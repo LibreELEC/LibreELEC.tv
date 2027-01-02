@@ -1,0 +1,22 @@
+From: royka1 <397414+royka1@users.noreply.github.com>
+Subject: [PATCH] libdav1d: direct rendering by default on Amlogic
+
+Kodi's video buffers on Amlogic are CMA buffers that the display scans
+out. Decoding AV1 straight into them saves copying every frame (12 MB per
+4K frame). Unlike on the Raspberry Pi 5, CMA is not slower than other
+memory on an S912 (multi-threaded write bandwidth 2066 against 1891 MB/s),
+so dav1d does not lose speed by keeping its reference frames there.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+--- a/libavcodec/libdav1d.c
++++ b/libavcodec/libdav1d.c
+@@ -839,7 +839,7 @@
+     { "filmgrain", "Apply Film Grain", OFFSET(apply_grain), AV_OPT_TYPE_BOOL, { .i64 = -1 }, -1, 1, VD | AV_OPT_FLAG_DEPRECATED },
+     { "oppoint",  "Select an operating point of the scalable bitstream", OFFSET(operating_point), AV_OPT_TYPE_INT, { .i64 = -1 }, -1, 31, VD },
+     { "alllayers", "Output all spatial layers", OFFSET(all_layers), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
+-    { "dr", "Decode into the buffers of a custom get_buffer2()", OFFSET(dr), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
++    { "dr", "Decode into the buffers of a custom get_buffer2()", OFFSET(dr), AV_OPT_TYPE_BOOL, { .i64 = 1 }, 0, 1, VD },
+ #ifdef DAV1D_HAVE_FRAME_SKIP
+     { "adaptive", "When decoding cannot keep up, drop the in-loop filters, then decode at half the frame rate", OFFSET(adaptive), AV_OPT_TYPE_BOOL, { .i64 = 1 }, 0, 1, VD },
+     { "adaptive_max", "Highest adaptive step (1: in-loop filters off, 2: frame skipping)", OFFSET(adapt_max), AV_OPT_TYPE_INT, { .i64 = 2 }, 0, 2, VD },
