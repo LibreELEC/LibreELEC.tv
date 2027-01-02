@@ -88,3 +88,6 @@ index 006b5cba17..3caa3bf015 100644
  # 1920x1440 @ 85Hz (VESA GTF) hsync: 128.5kHz
  Modeline "1920x1440" 341.35  1920 2072 2288 2656  1440 1441 1444 1512 -hsync +vsync
  
+-- 
+2.53.0
+

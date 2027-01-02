@@ -3,8 +3,8 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="xorg-server"
-PKG_VERSION="21.1.24"
-PKG_SHA256="1a4eb36ca65cc3b1b936566d677a9786e13c11cd5806e951ac55f3f5ce3984af"
+PKG_VERSION="26.1.0"
+PKG_SHA256="c6733ccc95bef576112c8df23ad76284352e339fefbdf60758376522db835f1c"
 PKG_LICENSE="MIT"
 PKG_SITE="http://www.X.org"
 PKG_URL="https://www.x.org/releases/individual/xserver/${PKG_NAME}-${PKG_VERSION}.tar.xz"
@@ -26,7 +26,6 @@ PKG_MESON_OPTS_TARGET="-Dxorg=true \
                        -Ddefault_font_path="/usr/share/fonts/misc,built-ins" \
                        -Dxdmcp=false \
                        -Dxdm-auth-1=false \
-                       -Dsecure-rpc=false \
                        -Dipv6=false \
                        -Dinput_thread=true \
                        -Dxkb_dir=${XORG_PATH_XKB} \
