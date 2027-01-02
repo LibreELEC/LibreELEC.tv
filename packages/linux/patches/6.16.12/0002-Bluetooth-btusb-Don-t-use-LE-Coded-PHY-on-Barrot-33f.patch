@@ -1,0 +1,92 @@
+From e11fc52c7a728fabf130adcb8f87d002b5273477 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Guilherme=20=C2=B4Elsa=C2=B4=20Coelho?= <gocoelho@gmail.com>
+Date: Thu, 17 Dec 2026 18:09:57 -0300
+Subject: [PATCH] Bluetooth: btusb: Don't use LE Coded PHY on Barrot 33fa:0010
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+[ Upstream commit e11fc52c7a728fabf130adcb8f87d002b5273477 ]
+
+The Barrot based USB dongle with ID 33fa:0010 (product string
+"USB2.0-BT", bcdDevice 88.91) reports the LE Coded PHY feature, so the
+default PHYs include it and extended scanning is set up on both LE 1M
+and LE Coded. The controller never answers that command:
+
+  < HCI Command: LE Set Extended Scan Parameters (0x08|0x0041) plen 13
+          Own address type: Public (0x00)
+          Filter policy: Ignore not in accept list (0x01)
+          PHYs: 0x05
+          Entry 0: LE 1M
+            Type: Passive (0x00)
+            Interval: 60.000 msec (0x0060)
+            Window: 30.000 msec (0x0030)
+          Entry 1: LE Coded
+            Type: Passive (0x00)
+            Interval: 180.000 msec (0x0120)
+            Window: 90.000 msec (0x0090)
+
+About a second after the command times out the device drops off the USB
+bus and enumerates again. The adapter is powered on, scanning is
+started and the controller hangs again, every 4 seconds or so, which
+makes the dongle unusable as soon as bluetoothd starts background
+scanning:
+
+  Bluetooth: hci0: command 0x2041 tx timeout
+  Bluetooth: hci0: Opcode 0x2041 failed: -110
+  Bluetooth: hci0: start background scanning failed: -110
+  usb 1-5: USB disconnect, device number 22
+  usb 1-5: new full-speed USB device number 23 using xhci_hcd
+  usb 1-5: New USB device found, idVendor=33fa, idProduct=0010
+
+Set HCI_QUIRK_BROKEN_LE_CODED for this device so the LE Coded PHY is not
+used. Extended scanning is then set up on LE 1M only, which the
+controller accepts:
+
+  < HCI Command: LE Set Extended Scan Parameters (0x08|0x0041) plen 8
+          Own address type: Public (0x00)
+          Filter policy: Ignore not in accept list (0x01)
+          PHYs: 0x01
+          Entry 0: LE 1M
+            Type: Passive (0x00)
+            Interval: 60.000 msec (0x0060)
+            Window: 30.000 msec (0x0030)
+  > HCI Event: Command Complete (0x0e) plen 4
+        LE Set Extended Scan Parameters (0x08|0x0041) ncmd 1
+          Status: Success (0x00)
+
+The quirk is limited to 33fa:0010. 33fa:0012 shares the BTUSB_BARROT
+flag but was not tested, so it is left as it is.
+
+The hang with both PHYs and the effect of this quirk were first reported
+for the same device and firmware revision in the Home Assistant
+discussion linked below. The analysis of the logs, this patch and its
+changelog were produced with an AI coding assistant (Claude).
+
+Fixes: 7722d6fb54e4 ("Bluetooth: btusb: Check for unexpected bytes when defragmenting HCI frames")
+Link: https://github.com/orgs/home-assistant/discussions/3759
+Cc: stable@vger.kernel.org
+Signed-off-by: Guilherme ´Elsa´ Coelho <gocoelho@gmail.com>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+[backport to 6.16: btusb_main.c is still btusb.c, context adjusted]
+---
+ drivers/bluetooth/btusb.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb.c b/drivers/bluetooth/btusb.c
+index a5e684d..2adf7e4 100644
+--- a/drivers/bluetooth/btusb.c
++++ b/drivers/bluetooth/btusb.c
+@@ -4204,6 +4204,12 @@ static int btusb_probe(struct usb_interface *intf,
+ 	if (id->driver_info & BTUSB_INVALID_LE_STATES)
+ 		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_LE_STATES);
+ 
++	/* Barrot 33fa:0010 stops answering HCI commands when extended
++	 * scanning is set up on the LE Coded PHY.
++	 */
++	if ((id->driver_info & BTUSB_BARROT) && id->idProduct == 0x0010)
++		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_LE_CODED);
++
+ 	if (id->driver_info & BTUSB_DIGIANSWER) {
+ 		data->cmdreq_type = USB_TYPE_VENDOR;
+ 		hci_set_quirk(hdev, HCI_QUIRK_RESET_ON_CLOSE);
